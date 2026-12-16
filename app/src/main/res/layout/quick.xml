@@ -1,0 +1,5 @@
+<LinearLayout android:id="@+id/quickRoot" xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="horizontal" android:background="#006857" android:layout_width="match_parent" android:layout_height="match_parent">
+<TextView android:id="@+id/b0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:textColor="#FFFFFF" android:text="Expense"/>
+<TextView android:id="@+id/b1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:textColor="#FFFFFF" android:text="Income"/>
+<TextView android:id="@+id/b2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:textColor="#FFFFFF" android:text="Transfer"/>
+</LinearLayout>

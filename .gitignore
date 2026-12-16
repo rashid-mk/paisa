@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.jks
+*.keystore
+node_modules/
+graphify-out/
+*.sqlite
+*.MoneyManager2
+*.paisa
+.signing/
