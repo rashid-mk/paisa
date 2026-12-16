@@ -99,7 +99,7 @@ private fun groupIcon(group:String):ImageVector=when(group){
                     if(account.payer!="")Hint("Closes on ${account.closing} · Due on ${account.due} from ${account.payer}")
                     HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
                     Hint("Month-end balances · ₹")
-                    Trend(trend)
+                    Trend(trend,range=true,format={compactMoney(it)})
                     TextButton({edit(Tx(account=selected,type="Adjustment",category="Balance correction"))}){Text("Adjust balance")}
                 }
             }

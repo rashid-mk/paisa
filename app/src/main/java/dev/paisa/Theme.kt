@@ -107,8 +107,9 @@ private val paisaShapes = Shapes(
         keyboardOptions=KeyboardOptions(keyboardType=when{num&&password->KeyboardType.NumberPassword;num->KeyboardType.Decimal;else->KeyboardType.Text}),
         visualTransformation=if(password) PasswordVisualTransformation() else VisualTransformation.None)
 }
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun Choices(options:List<String>,value:String,set:(String)->Unit){
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
         options.forEach{v->FilterChip(value==v,{set(v)},label={Text(v)},shape=CircleShape,
             colors=FilterChipDefaults.filterChipColors(
                 containerColor=scheme.surfaceVariant.copy(alpha=.55f),

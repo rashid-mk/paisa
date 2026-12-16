@@ -105,14 +105,22 @@ val palette=listOf(Color(0xff167565),Color(0xffeb9965),Color(0xff8c7cc8),Color(0
         }
     }
 }
-@Composable fun Trend(points:List<Pair<String,Long>>,select:(Int)->Unit={}){
+fun compactMoney(paise:Long):String {
+    val v=abs(paise)/100.0
+    val s=when{v>=10000000->String.format(java.util.Locale.US,"%.2f Cr",v/10000000);v>=100000->String.format(java.util.Locale.US,"%.2f L",v/100000);v>=1000->String.format(java.util.Locale.US,"%.1f K",v/1000);else->String.format(java.util.Locale.US,"%.0f",v)}
+    return (if(paise<0)"−" else "")+s
+}
+@Composable fun Trend(points:List<Pair<String,Long>>,range:Boolean=false,format:(Long)->String={ (it/100).toString() },select:(Int)->Unit={}){
     val max=points.maxOfOrNull{abs(it.second)}?.coerceAtLeast(1)?:1
+    val lo=points.minOfOrNull{it.second}?:0
+    val span=(points.maxOfOrNull{it.second}?:0)-lo
     Row(Modifier.fillMaxWidth().padding(top=6.dp),verticalAlignment=Alignment.Bottom){
         points.forEachIndexed{i,(label,n)->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable{select(i)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                Text((n/100).toString(),fontSize=10.sp,maxLines=1,color=scheme.onSurfaceVariant)
+                Text(format(n),fontSize=10.sp,maxLines=1,color=scheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
-                Box(Modifier.width(20.dp).height((6+66*abs(n.toFloat()/max)).dp).background(if(n<0)rose else scheme.primary,RoundedCornerShape(8.dp)))
+                val h=if(range&&span>0)14+58*((n-lo).toFloat()/span) else 6+66*abs(n.toFloat()/max)
+                Box(Modifier.width(20.dp).height(h.dp).background(if(n<0)rose else scheme.primary,RoundedCornerShape(8.dp)))
                 Spacer(Modifier.height(4.dp))
                 Hint(label)
             }
@@ -255,8 +263,8 @@ val palette=listOf(Color(0xff167565),Color(0xffeb9965),Color(0xff8c7cc8),Color(0
                                 val d=first.plusDays((w*7+k-offset).toLong())
                                 val active=d>=first&&d<until
                                 val picked=day==d.toString()
-                                Column(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(10.dp)).background(if(picked&&active)scheme.primaryContainer else Color.Transparent)
-                                    .clickable(enabled=active){day=if(picked)"" else d.toString()}.padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                Column(Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(10.dp)).background(if(picked&&active)scheme.primaryContainer else Color.Transparent)
+                                    .clickable(enabled=active){day=if(picked)"" else d.toString()}.padding(horizontal=4.dp,vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                                     if(active){
                                         Text(d.dayOfMonth.toString(),fontSize=13.sp,color=if(picked)scheme.onPrimaryContainer else scheme.onSurface,fontWeight=if(picked)FontWeight.Bold else FontWeight.Normal)
                                         calendarTotals[d.toString()]?.let{Text((it/100).toString(),fontSize=10.sp,color=rose,maxLines=1)}
