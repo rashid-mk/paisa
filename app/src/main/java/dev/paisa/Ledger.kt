@@ -3,8 +3,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode.HALF_UP
 import java.time.*
 import java.util.UUID
-import java.text.NumberFormat
-import java.util.Locale
 
 fun uid() = UUID.randomUUID().toString()
 fun today() = LocalDate.now().toString()
@@ -30,11 +28,33 @@ data class Settings(
     val start:String="Daily",val widget:String="Forest",val accent:String="Teal",val reminder:Boolean=false,val decimals:Boolean=true)
 data class Book(val s:Settings=Settings(),val rows:List<Tx> = emptyList())
 
-fun money(n:Long, decimals:Boolean=true):String {
-    val fmt=NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"))
-    fmt.minimumFractionDigits=if(decimals) 2 else 0
-    fmt.maximumFractionDigits=if(decimals) 2 else 0
-    return (if(n<0)"−" else "")+"₹"+fmt.format(BigDecimal.valueOf(n,2).abs())
+// Fast Indian-grouped currency text. No NumberFormat allocation on the hot path.
+fun money(n:Long,decimals:Boolean=true):String {
+    val neg=n<0
+    val abs=if(neg)-n else n
+    val whole=(abs/100).toString()
+    val frac=(abs%100).toInt()
+    val out=StringBuilder(whole.length+whole.length/2+10)
+    if(neg)out.append('−')
+    out.append('₹')
+    if(whole.length<=3)out.append(whole)
+    else {
+        val first=whole.length-3
+        val head=first%2
+        var i=0
+        if(head>0){out.append(whole,0,head);i=head}
+        while(i<first){
+            if(i>0)out.append(',')
+            out.append(whole,i,i+2);i+=2
+        }
+        out.append(',').append(whole,first,whole.length)
+    }
+    if(decimals){
+        out.append('.')
+        if(frac<10)out.append('0')
+        out.append(frac)
+    }
+    return out.toString()
 }
 fun raw(n:Long)=BigDecimal.valueOf(n,2).toPlainString()
 fun calc(text:String):BigDecimal {
@@ -58,8 +78,9 @@ fun calc(text:String):BigDecimal {
 }
 fun minor(v:String,rate:String="1")=(calc(v)*rate.toBigDecimal()).movePointRight(2).setScale(0,HALF_UP).longValueExact()
 data class Posting(val name:String,val value:Long,val system:Boolean=false)
+fun Tx.debit()=when(type){"Income","Refund","Adjustment"->amount;else-> -amount}
 fun Tx.postings():List<Posting> {
-    val debit=when(type) {"Income","Refund","Adjustment"->amount;else-> -amount}
+    val debit=debit()
     return buildList {
         add(Posting(account,debit))
         if(type=="Transfer") add(Posting(to,-debit)) else
@@ -67,35 +88,74 @@ fun Tx.postings():List<Posting> {
         if(fee!=0L) { add(Posting(account,-fee));add(Posting("Expense",fee,true)) }
     }
 }
-fun Tx.check(s:Settings) {
+private fun Tx.checkFields(s:Settings,names:Set<String>) {
     LocalDate.parse(date); LocalTime.parse(time)
     require(type in types && amount in -99999999999999..99999999999999 && (amount>0 || type=="Adjustment"&&amount!=0L)) {"Check the amount"}
-    require(s.accounts.any{it.name==account}) {"Choose an account"}
-    require(type!="Transfer" || account!=to && s.accounts.any{it.name==to}) {"Choose a different destination"}
+    require(account in names) {"Choose an account"}
+    require(type!="Transfer" || account!=to && to in names) {"Choose a different destination"}
     require(fee in 0..99999999999999 && (fee==0L||type=="Transfer"))
     require(category.isNotBlank() || type in listOf("Transfer","Adjustment"))
     require(rate.toBigDecimal().signum()>0 && (currency!="INR"||rate.toBigDecimal().compareTo(BigDecimal.ONE)==0))
     require(original.isEmpty() && currency=="INR" || original.isNotEmpty() && minor(original,rate)==amount)
     require(receipt.isEmpty() || receipt.matches(Regex("[a-f0-9-]{36}")))
     require(date.length==10 && date.take(4).toInt() in 1..9999)
-    require(id.isNotBlank() && postings().sumOf{it.value}==0L)
+    require(id.isNotBlank())
 }
+fun Tx.check(s:Settings) = checkFields(s, s.accounts.mapTo(HashSet(s.accounts.size)){it.name})
 fun Tx.income()=if(type=="Income") amount else 0L
 fun Tx.spent()=when(type){"Expense"->amount;"Refund"-> -amount;else->fee}
-fun Tx.change(name:String)=postings().filter{!it.system&&it.name==name}.sumOf{it.value}
+fun Tx.change(name:String):Long {
+    val d=debit()
+    var v=0L
+    if(account==name)v+=d
+    if(type=="Transfer"&&to==name)v-=d
+    if(fee!=0L&&account==name)v-=fee
+    return v
+}
 fun Book.balances():Map<String,Long> {
-    val m=s.accounts.associate{it.name to it.opening}.toMutableMap()
-    for(t in rows) for(p in t.postings()) if(!p.system) m[p.name]=Math.addExact(m.getValue(p.name),p.value)
+    val m=LinkedHashMap<String,Long>(s.accounts.size*2)
+    for(a in s.accounts)m[a.name]=a.opening
+    for(t in rows){
+        val d=t.debit()
+        val a=t.account
+        var v=m.getValue(a)
+        v=Math.addExact(v,d)
+        if(t.fee!=0L)v=Math.addExact(v,-t.fee)
+        m[a]=v
+        if(t.type=="Transfer"){
+            val to=t.to
+            m[to]=Math.addExact(m.getValue(to),-d)
+        }
+    }
     return m
 }
+private fun Settings.checkBase(){
+    require(accounts.isNotEmpty() && accounts.map{it.name}.distinct().size==accounts.size)
+    require(accounts.all{it.opening in -99999999999999..99999999999999 && it.name.isNotBlank() && it.closing in 1..31 && it.due in 1..31 && (it.payer.isEmpty()||accounts.any{a->a.name==it.payer&&a.name!=it.name})})
+    require(month in 1..28 && week in 1..7)
+}
+private fun Settings.checkExtras(names:Set<String>){
+    templates.forEach{it.checkFields(this,names)}
+    rules.forEach{it.item.checkFields(this,names);require(it.next>=0&&it.count>=0&&(!it.split||it.count>=2))}
+}
 fun Book.validate(){
-    require(s.accounts.isNotEmpty() && s.accounts.map{it.name}.distinct().size==s.accounts.size)
-    require(s.accounts.all{it.opening in -99999999999999..99999999999999})
-    require(s.month in 1..28 && s.week in 1..7 && rows.distinctBy{it.id}.size==rows.size)
-    s.accounts.forEach{a->require(a.name.isNotBlank()&&a.closing in 1..31&&a.due in 1..31 && (a.payer.isEmpty()||s.accounts.any{it.name==a.payer&&it.name!=a.name}))}
-    rows.forEach{it.check(s)}
-    s.templates.forEach{it.check(s)}
-    s.rules.forEach{it.item.check(s);require(it.next>=0&&it.count>=0&&(!it.split||it.count>=2))}
+    s.checkBase()
+    val names=s.accounts.mapTo(HashSet(s.accounts.size)){it.name}
+    val ids=HashSet<String>(rows.size*2)
+    for(t in rows){require(ids.add(t.id));t.checkFields(s,names)}
+    s.checkExtras(names)
+    balances()
+}
+// Fast path for edits: settings rules/templates are small, so only changed rows are checked.
+fun Book.validateDelta(original:Map<String,Tx>){
+    s.checkBase()
+    val names=s.accounts.mapTo(HashSet(s.accounts.size)){it.name}
+    val ids=HashSet<String>(rows.size*2)
+    for(t in rows){
+        require(ids.add(t.id))
+        if(original[t.id]!=t)t.checkFields(s,names)
+    }
+    s.checkExtras(names)
     balances()
 }
 fun period(d:LocalDate,start:Int)=YearMonth.from(if(d.dayOfMonth<start)d.minusMonths(1) else d)
@@ -110,29 +170,56 @@ fun Rule.entry(i:Int):Tx {
 }
 fun YearMonth.on(day:Int)=atDay(minOf(day,lengthOfMonth()))
 fun Book.advance(now:LocalDate=LocalDate.now()):Book {
+    if(s.rules.isEmpty() && s.accounts.none{it.payer.isNotEmpty()})return this
     val ids=rows.mapTo(hashSetOf()){it.id}
     val added=mutableListOf<Tx>()
-    val rules=s.rules.mapNotNull{rule->
+    var rulesChanged=false
+    val rules=if(s.rules.isEmpty())s.rules else s.rules.mapNotNull{rule->
         var i=rule.next
         while((rule.count==0||i<rule.count)&&rule.date(i)<=now){
             val t=rule.entry(i++)
             if(ids.add(t.id)) added.add(t)
         }
-        if(rule.count!=0&&i>=rule.count)null else rule.copy(next=i)
+        val next=if(rule.count!=0&&i>=rule.count)null else if(i==rule.next)rule else rule.copy(next=i)
+        if(next!=rule)rulesChanged=true
+        next
     }
     val seen=s.seen.toMutableSet()
-    for(card in s.accounts.filter{it.payer.isNotEmpty()}) {
+    val seenBefore=s.seen.size
+    val extra=mutableListOf<Tx>()
+    for(card in s.accounts){
+        if(card.payer.isEmpty())continue
         var m=YearMonth.parse(card.since.take(7))
         while(m.on(card.due)<=now){
             val date=m.on(card.due)
             val key="card:${card.name}:$m"
             if(date.toString()>=card.since && seen.add(key)){
                 val cutoff=(if(card.due<=card.closing)m.minusMonths(1) else m).on(card.closing).toString()
-                val debt= -card.opening-(rows+added).filter{it.date<=cutoff || it.date<=date.toString()&&it.type=="Transfer"&&it.to==card.name}.sumOf{it.change(card.name)}
-                if(debt>0 && ids.add(key)) added+=Tx(id=key,date=date.toString(),type="Transfer",account=card.payer,to=card.name,amount=debt,note="Card settlement",category="")
+                val debt= -card.opening-(rows+added+extra).filter{it.date<=cutoff || it.date<=date.toString()&&it.type=="Transfer"&&it.to==card.name}.sumOf{it.change(card.name)}
+                if(debt>0 && ids.add(key)) extra+=Tx(id=key,date=date.toString(),type="Transfer",account=card.payer,to=card.name,amount=debt,note="Card settlement",category="")
             }
             m=m.plusMonths(1)
         }
     }
-    return copy(s=s.copy(rules=rules,seen=seen),rows=added+rows)
+    if(added.isEmpty() && extra.isEmpty() && !rulesChanged && seen.size==seenBefore)return this
+    return copy(s=s.copy(rules=rules,seen=seen),rows=added+extra+rows)
+}
+// Period key from an ISO date string without parsing a LocalDate.
+fun periodKey(date:String,start:Int):YearMonth {
+    var y=date.substring(0,4).toInt()
+    var m=date.substring(5,7).toInt()
+    if(date.substring(8,10).toInt()<start){m--;if(m==0){m=12;y--}}
+    return YearMonth.of(y,m)
+}
+// One-pass monthly totals for the stats chart and account trend.
+fun List<Tx>.monthTotals(start:Int, income:Boolean):Map<YearMonth,Long> {
+    val totals=HashMap<YearMonth,Long>()
+    for(t in this){
+        val v=if(income)t.income() else t.spent()
+        if(v!=0L){
+            val k=periodKey(t.date,start)
+            totals[k]=(totals[k]?:0L)+v
+        }
+    }
+    return totals
 }

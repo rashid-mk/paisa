@@ -37,23 +37,27 @@ fun Paisa.lan():String {
     require(cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)==true){"Connect to local Wi-Fi first"}
     return cm.getLinkProperties(n)?.linkAddresses?.map{it.address}?.firstOrNull{it is Inet4Address&&it.isSiteLocalAddress}?.hostAddress?:error("Private IPv4 address required")
 }
+// Keystore authorizations are immutable. Rotate only the server key on upgrade.
+// Conscrypt signs an already hashed TLS transcript with NONEwithECDSA.
+private const val TLS_ALIAS = "paisa-tls-v2"
 fun tls():Pair<SSLServerSocketFactory,String>{
     val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
-    if(!store.containsAlias("paisa-tls")){
+    if(!store.containsAlias(TLS_ALIAS)){
         KeyPairGenerator.getInstance("EC","AndroidKeyStore").apply{
-            initialize(KeyGenParameterSpec.Builder("paisa-tls",KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
-                .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1")).setDigests(KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA384,KeyProperties.DIGEST_SHA512).build())
+            initialize(KeyGenParameterSpec.Builder(TLS_ALIAS,KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
+                .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+                .setDigests(KeyProperties.DIGEST_NONE,KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA384,KeyProperties.DIGEST_SHA512).build())
             generateKeyPair()
         }
     }
-    val cert=store.getCertificate("paisa-tls") as java.security.cert.X509Certificate
-    val key=store.getKey("paisa-tls",null) as PrivateKey
+    val cert=store.getCertificate(TLS_ALIAS) as java.security.cert.X509Certificate
+    val key=store.getKey(TLS_ALIAS,null) as PrivateKey
     val km=object:X509ExtendedKeyManager(){
         override fun getCertificateChain(alias:String)=arrayOf(cert)
         override fun getPrivateKey(alias:String)=key
-        override fun getServerAliases(type:String?,issuers:Array<out Principal>?)=if(type=="EC")arrayOf("paisa-tls")else null
-        override fun chooseServerAlias(type:String?,issuers:Array<out Principal>?,socket:java.net.Socket?)=if(type=="EC")"paisa-tls" else null
-        override fun chooseEngineServerAlias(type:String?,issuers:Array<out Principal>?,engine:SSLEngine?)=if(type=="EC")"paisa-tls" else null
+        override fun getServerAliases(type:String?,issuers:Array<out Principal>?)=if(type=="EC")arrayOf(TLS_ALIAS)else null
+        override fun chooseServerAlias(type:String?,issuers:Array<out Principal>?,socket:java.net.Socket?)=if(type=="EC")TLS_ALIAS else null
+        override fun chooseEngineServerAlias(type:String?,issuers:Array<out Principal>?,engine:SSLEngine?)=if(type=="EC")TLS_ALIAS else null
         override fun getClientAliases(type:String?,issuers:Array<out Principal>?)=null
         override fun chooseClientAlias(types:Array<out String>?,issuers:Array<out Principal>?,socket:java.net.Socket?)=null
     }
@@ -155,15 +159,36 @@ class Server(val data:Paisa,val ip:String):NanoHTTPD(ip,8443){
     }
     Page("PC Manager",back){
         Panel{
-            Hint("Use a trusted Wi-Fi network. The session ends after 15 minutes or when you leave this screen.")
-            server?.let{srv->
-                Heading(srv.url)
-                Hint("Compare the browser certificate SHA-256 fingerprint before accepting the self-signed certificate.")
-                Text(srv.fingerprint,fontSize=13.sp)
-                Hint("Single-use pairing code")
-                Heading(srv.code)
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Box(Modifier.size(54.dp).background(scheme.primaryContainer,CircleShape),contentAlignment=Alignment.Center){
+                    Icon(Icons.Rounded.Computer,null,tint=scheme.onPrimaryContainer)
+                }
+                Column(Modifier.padding(start=14.dp)){
+                    Text("Edit on your computer",style=MaterialTheme.typography.titleMedium)
+                    Hint("Private session on this Wi-Fi network")
+                }
             }
-            Button({running=!running}){Text(if(running)"Stop session" else "Start PC Manager")}
+            Hint("Use a trusted Wi-Fi network. The session ends after 15 minutes or when you leave this screen.")
+        }
+        server?.let{srv->
+            Panel{
+                SectionLabel("Open this address in your browser")
+                Surface(shape=RoundedCornerShape(16.dp),color=scheme.primaryContainer,modifier=Modifier.fillMaxWidth()){
+                    Text(srv.url,Modifier.padding(horizontal=14.dp,vertical=12.dp),fontWeight=FontWeight.Bold,fontSize=17.sp,color=scheme.onPrimaryContainer)
+                }
+                SectionLabel("Single-use pairing code")
+                Text(srv.code,fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=4.sp,color=scheme.primary)
+                HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
+                Hint("Compare the browser certificate SHA-256 fingerprint before accepting the self-signed certificate.")
+                Text(srv.fingerprint,fontSize=11.sp,lineHeight=16.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace,color=scheme.onSurfaceVariant)
+            }
+        }
+        if(running&&server==null)Hint("Starting secure session…")
+        Button({running=!running},Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(18.dp),
+            colors=ButtonDefaults.buttonColors(containerColor=if(running)scheme.error else scheme.primary,contentColor=if(running)scheme.onError else scheme.onPrimary)){
+            Icon(if(running)Icons.Rounded.Close else Icons.Rounded.Computer,null,Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if(running)"Stop session" else "Start PC Manager")
         }
     }
 }

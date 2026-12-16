@@ -7,20 +7,12 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.platform.LocalContext
-import java.time.*
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.*
 
 @Composable fun Files(b:Book){
@@ -91,15 +83,21 @@ import kotlinx.coroutines.*
         Panel{
             Heading("Review changes")
             Hint(p.info)
-            Text("${p.result.rows.size} total entries · ${p.duplicates} duplicates · ${p.issues.size} skipped")
+            Surface(shape=RoundedCornerShape(16.dp),color=scheme.primaryContainer){
+                Text("${p.result.rows.size} total entries · ${p.duplicates} duplicates · ${p.issues.size} skipped",
+                    Modifier.padding(horizontal=14.dp,vertical=10.dp),color=scheme.onPrimaryContainer,fontWeight=FontWeight.SemiBold)
+            }
             val balances=remember(p){p.result.balances()}
-            balances.forEach{(name,v)->Text(name+"   "+money(v))}
+            balances.forEach{(name,v)->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                Text(name,fontWeight=FontWeight.Medium);Text(money(v),fontWeight=FontWeight.SemiBold)
+            }}
+            HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
             Text("Monthly income / spending",fontWeight=FontWeight.Bold)
             val months=remember(p){p.result.rows.groupBy{it.date.take(7)}.toSortedMap().mapValues{(_,v)->money(v.sumOf{it.income()})+" / "+money(v.sumOf{it.spent()})}}
             months.forEach{(m,totals)->Hint("$m   $totals")}
             if(p.issues.isNotEmpty())LazyColumn(Modifier.height(180.dp)){items(p.issues){Hint(it)}}
-            Button({confirm=true}){Text(if(p.restore)"Replace ledger" else "Import supported entries")}
-            TextButton({preview=null}){Text("Discard preview")}
+            Button({confirm=true},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp)){Text(if(p.restore)"Replace ledger" else "Import supported entries")}
+            TextButton({preview=null},Modifier.fillMaxWidth()){Text("Discard preview")}
             if(confirm)Confirm("Have you verified balances and reviewed skipped rows? ${p.info}",{confirm=false}){
                 a.launch{
                     a.update{require(it==p.base){"Ledger changed. Run preview again."};p.result}
@@ -109,28 +107,31 @@ import kotlinx.coroutines.*
         }
     }else{
         Panel{
+            SectionLabel("Import and export")
             Heading("Move your history")
             Hint("Select a copy of a Money Manager SQLite backup, Excel (.xlsx) or UTF-8 CSV. Check totals before importing.")
-            Button({mode="Import";read.launch(arrayOf("*/*"))}){Text("Preview import")}
-            OutlinedButton({photos.launch(arrayOf("image/*"))}){Text("Match receipt files by name")}
+            Button({mode="Import";read.launch(arrayOf("*/*"))},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp)){Text("Preview import")}
+            OutlinedButton({photos.launch(arrayOf("image/*"))},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp)){Text("Match receipt files by name")}
             Hint("Only applies to imports with filename metadata. Otherwise attach receipts in the entry editor.")
-            OutlinedButton({excel.launch("Paisa-${today()}.xlsx")}){Text("Export unencrypted Excel")}
-            OutlinedButton({csv.launch("Paisa-${today()}.csv")}){Text("Export unencrypted CSV")}
+            HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
+            OutlinedButton({excel.launch("Paisa-${today()}.xlsx")},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp)){Text("Export unencrypted Excel")}
+            OutlinedButton({csv.launch("Paisa-${today()}.csv")},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp)){Text("Export unencrypted CSV")}
         }
         Panel{
-            Heading("Encrypted backups")
+            SectionLabel("Encrypted backups")
+            Heading("Safe backups")
             Hint("Use a unique passphrase of 10+ characters. Keep it safely. It is required to recover your data on another phone.")
             Field("Backup passphrase",pass,password=true){pass=it}
-            Button({mode="Backup";write.launch("Paisa-${today()}.paisa")},enabled=pass.length>=10){Text("Save backup")}
-            OutlinedButton({mode="Restore";read.launch(arrayOf("*/*"))},enabled=pass.length>=10){Text("Preview restore")}
+            Button({mode="Backup";write.launch("Paisa-${today()}.paisa")},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp),enabled=pass.length>=10){Text("Save backup")}
+            OutlinedButton({mode="Restore";read.launch(arrayOf("*/*"))},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),enabled=pass.length>=10){Text("Preview restore")}
             Hint("Choose a writable document in local storage or Google Drive if available. Scheduled backups overwrite this file daily. Keep a separate recovery copy.")
-            OutlinedButton({mode="Schedule";write.launch("Paisa-daily.paisa")},enabled=pass.length>=10){Text("Schedule daily backup")}
+            OutlinedButton({mode="Schedule";write.launch("Paisa-daily.paisa")},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),enabled=pass.length>=10){Text("Schedule daily backup")}
             if(a.prefs.contains("dest")){
                 Hint("Last scheduled backup: "+a.prefs.getString("last","Pending"))
-                TextButton({a.prefs.edit().remove("dest").remove("secret").apply();message="Scheduling stopped"}){Text("Stop scheduled backups")}
+                TextButton({a.prefs.edit().remove("dest").remove("secret").apply();message="Scheduling stopped"}){Text("Stop scheduled backups",color=scheme.error)}
             }
             Hint(a.prefs.getString("workerError","")?:"")
-            Text(message)
+            if(message.isNotBlank())Text(message,color=scheme.primary,fontWeight=FontWeight.SemiBold)
         }
     }
 }

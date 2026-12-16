@@ -47,13 +47,17 @@ class Paisa:Application(){
         val dao=db.records()
         val before=book.value?: Book(dao.settings()?.let{json.fromJson(it,Settings::class.java).copy(seen=dao.processed().toSet())}?:Settings(),dao.all())
         val after=change(before)
-        if(before!=after) {
-            after.validate()
+        if(after===before&&book.value!=null)return before
+        val same=before.s==after.s && before.rows==after.rows
+        if(!same) {
             val original=before.rows.associateBy{it.id}
-            val ids=after.rows.mapTo(hashSetOf()){it.id}
+            after.validateDelta(original)
+            val ids=after.rows.mapTo(HashSet(after.rows.size*2)){it.id}
+            val removed=before.rows.filter{it.id !in ids}
+            val dirty=after.rows.filter{original[it.id]!=it}
             db.runInTransaction {
-                dao.remove(before.rows.filter{it.id !in ids})
-                dao.put(after.rows.filter{original[it.id]!=it})
+                if(removed.isNotEmpty())dao.remove(removed)
+                if(dirty.isNotEmpty())dao.put(dirty)
                 if(before.s.seen!=after.s.seen){
                     dao.insertIds((after.s.seen-before.s.seen).map{Processed(it)})
                     dao.deleteIds((before.s.seen-after.s.seen).map{Processed(it)})
@@ -61,8 +65,8 @@ class Paisa:Application(){
                 if(before.s!=after.s)dao.set(Config(body=json.toJson(after.s.copy(seen=emptySet()))))
             }
         }
+        if(same){if(book.value==null)book.value=after;return before}
         val widgetChanged=book.value?.s?.widget!=after.s.widget
-        if(before==after&&book.value!=null)return before
         book.value=after
         if(widgetChanged)runCatching{
             prefs.edit().putString("widget",after.s.widget).apply()
