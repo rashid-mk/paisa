@@ -99,22 +99,21 @@ import java.time.temporal.TemporalAdjusters
     }
 }
 val palette=listOf(Color(0xff167565),Color(0xffeb9965),Color(0xff8c7cc8),Color(0xffe1b647),Color(0xff5fa8c7),rose,Color(0xff4fb286),Color(0xffb06ab3))
-@Composable fun Pie(parts:Map<String,Long>,select:(String)->Unit){
-    val values=remember(parts){parts.filterValues{it>0}.entries.sortedByDescending{it.value}}
-    val total=remember(values){values.sumOf{it.value}}
+@Composable fun Pie(values:List<Slice>,select:(String)->Unit){
+    val total=remember(values){values.sumOf{it.amount}}
     if(total<=0){Hint("No positive totals for this period");return}
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
         Canvas(Modifier.size(190.dp).padding(16.dp).pointerInput(values){
             detectTapGestures{p->
                 val angle=(atan2(p.y-size.height/2,p.x-size.width/2)*180/PI+450)%360
                 var end=0.0
-                values.firstOrNull{end+=it.value*360.0/total;angle<end}?.let{select(it.key)}
+                values.firstOrNull{end+=it.amount*360.0/total;angle<end}?.let{select(it.name)}
             }
         }){
             var start=-90f
-            values.forEachIndexed{i,v->
-                val arc=v.value*360f/total
-                drawArc(palette[i%palette.size],start,max(.1f,arc-1),false,style=Stroke(25.dp.toPx()))
+            values.forEach{v->
+                val arc=v.amount*360f/total
+                drawArc(palette[v.colorIndex%palette.size],start,max(.1f,arc-1),false,style=Stroke(25.dp.toPx()))
                 start+=arc
             }
         }
@@ -123,12 +122,12 @@ val palette=listOf(Color(0xff167565),Color(0xffeb9965),Color(0xff8c7cc8),Color(0
             Text(money(total,false),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
         }
     }
-    values.forEachIndexed{i,v->
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable{select(v.key)}.padding(vertical=7.dp,horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-            Box(Modifier.size(10.dp).background(palette[i%palette.size],CircleShape))
-            Text(v.key,Modifier.weight(1f).padding(start=10.dp),maxLines=1,style=MaterialTheme.typography.bodyMedium)
-            Hint("${(v.value*100.0/total).roundToInt()}%    ")
-            Text(money(v.value),fontWeight=FontWeight.Medium)
+    values.forEach{v->
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable{select(v.name)}.padding(vertical=7.dp,horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.size(10.dp).background(palette[v.colorIndex%palette.size],CircleShape))
+            Text(v.name,Modifier.weight(1f).padding(start=10.dp),maxLines=1,style=MaterialTheme.typography.bodyMedium)
+            Hint("${(v.amount*100.0/total).roundToInt()}%    ")
+            Text(money(v.amount),fontWeight=FontWeight.Medium)
         }
     }
 }
@@ -137,7 +136,7 @@ fun compactMoney(paise:Long):String {
     val s=when{v>=10000000->String.format(java.util.Locale.US,"%.2f Cr",v/10000000);v>=100000->String.format(java.util.Locale.US,"%.2f L",v/100000);v>=1000->String.format(java.util.Locale.US,"%.1f K",v/1000);else->String.format(java.util.Locale.US,"%.0f",v)}
     return (if(paise<0)"−" else "")+s
 }
-@Composable fun Trend(points:List<Pair<String,Long>>,range:Boolean=false,format:(Long)->String={ (it/100).toString() },select:(Int)->Unit={}){
+@Composable fun Trend(points:List<Pair<String,Long>>,range:Boolean=false,format:(Long)->String={ (it/100).toString() },barColor:Color?=null,select:(Int)->Unit={}){
     val max=points.maxOfOrNull{abs(it.second)}?.coerceAtLeast(1)?:1
     val lo=points.minOfOrNull{it.second}?:0
     val span=(points.maxOfOrNull{it.second}?:0)-lo
@@ -147,7 +146,7 @@ fun compactMoney(paise:Long):String {
                 Text(format(n),fontSize=10.sp,maxLines=1,color=scheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
                 val h=if(range&&span>0)14+58*((n-lo).toFloat()/span) else 6+66*abs(n.toFloat()/max)
-                Box(Modifier.width(20.dp).height(h.dp).background(if(n<0)rose else scheme.primary,RoundedCornerShape(8.dp)))
+                Box(Modifier.width(20.dp).height(h.dp).background(barColor ?: if(n<0)rose else scheme.primary,RoundedCornerShape(8.dp)))
                 Spacer(Modifier.height(4.dp))
                 Hint(label)
             }
@@ -194,21 +193,27 @@ fun compactMoney(paise:Long):String {
     val index=b.timeline
     val all=index.sorted
     val lo=from.toString();val hi=until.toString()
-    val list=remember(all,lo,hi,acc,kind,cat,q,day){
+    val filters=remember(acc,kind,q){JournalFilter(acc,kind,q)}
+    val periodRows=remember(index,lo,hi,filters,day){
         val range=index.window(lo,hi)
-        if(day=="" && acc=="All accounts" && kind=="All types" && cat=="All categories" && q.isBlank())range
-        else range.filter{t->(day==""||day==t.date)&&
-            (acc=="All accounts"||acc==t.account||acc==t.to)&&(kind=="All types"||kind==t.type)&&
-            (cat=="All categories"||cat==t.category||cat=="Fees"&&t.fee>0)&&
-            (q.isBlank()||"${t.note} ${t.tags} ${t.category} ${t.account} ${t.to} ${raw(t.amount)}".contains(q,true))}
+        if(day.isEmpty() && filters==JournalFilter())range
+        else range.filter{(day.isEmpty()||day==it.date) && filters.matches(it)}
+    }
+    val selected=cat.takeUnless{it=="All categories"}
+    val list=remember(periodRows,selected){
+        if(selected==null)periodRows else periodRows.filter{it.chartCategory()==selected}
     }
     val budgetRows=remember(index,mode,stats,m,s.month){
         val min=first.toString()
         val max=first.plusMonths(1).toString()
         if(stats||mode=="Total")index.window(min,max) else emptyList()
     }
-    val statsMonths=remember(all,stats,s.month,chart){
-        if(stats)all.monthTotals(s.month,chart=="Income") else emptyMap()
+    val trendEnd=when(mode){
+        "Week","Custom"->period(until.minusDays(1),s.month)
+        else->m
+    }
+    val trend=remember(index,stats,trendEnd,s.month,chart,selected,filters){
+        if(stats)index.sixMonthTrend(trendEnd,s.month,chart=="Income",selected,filters) else emptyList()
     }
     val sections=remember(list,mode,s.month,s.week){
         list.groupBy{t->when(mode){
@@ -217,9 +222,13 @@ fun compactMoney(paise:Long):String {
             else->t.date
         }}.map{(label,rows)->Triple(label,rows,rows.sumOf{it.income()-it.spent()})}
     }
-    val pieParts=remember(list,chart,stats){
-        if(!stats)emptyMap() else list.groupBy{if(it.fee>0)"Fees" else it.category}.mapValues{(_,v)->v.sumOf{if(chart=="Income")it.income() else it.spent()}}
+    val slices=remember(periodRows,chart,stats){
+        if(stats)periodRows.pieSlices(chart=="Income") else emptyList()
     }
+    val pieParts=remember(slices,selected){
+        if(selected==null)slices else slices.filter{it.name==selected}
+    }
+    val categoryColor=if(selected!=null)palette[(pieParts.firstOrNull()?.colorIndex?:0)%palette.size] else null
     val calendarTotals=remember(list,mode){
         if(mode=="Calendar")list.groupBy{it.date}.mapValues{it.value.sumOf{t->t.spent()}} else emptyMap()
     }
@@ -278,10 +287,14 @@ fun compactMoney(paise:Long):String {
                         Pie(pieParts){cat=it}
                         HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
                         SectionLabel("Six-month trend · ₹")
-                        Trend((5 downTo 0).map{i->
-                            val month=m.minusMonths(i.toLong())
-                            month.month.name.take(3) to (statsMonths[month]?:0L)
-                        }){m=m.minusMonths(5L-it);mode="Month"}
+                        if(selected!=null && categoryColor!=null){
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                Box(Modifier.size(10.dp).background(categoryColor,CircleShape))
+                                Text(selected,Modifier.weight(1f).padding(start=8.dp),style=MaterialTheme.typography.titleSmall)
+                                TextButton(onClick={cat="All categories"}){Text("Clear category")}
+                            }
+                        }
+                        Trend(trend,barColor=categoryColor){m=trendEnd.minusMonths(5L-it);mode="Month"}
                     }
                     if(mode=="Total"||stats&&mode=="Month")Panel{Heading("Budgets");Budgets(s,m,budgetRows)}
                     if(mode=="Calendar")Panel{

@@ -248,15 +248,39 @@ fun periodKey(date:String,start:Int):YearMonth {
     if(date.substring(8,10).toInt()<start){m--;if(m==0){m=12;y--}}
     return YearMonth.of(y,m)
 }
-// One-pass monthly totals for the stats chart and account trend.
-fun List<Tx>.monthTotals(start:Int, income:Boolean):Map<YearMonth,Long> {
-    val totals=HashMap<YearMonth,Long>()
-    for(t in this){
-        val v=if(income)t.income() else t.spent()
-        if(v!=0L){
-            val k=periodKey(t.date,start)
-            totals[k]=(totals[k]?:0L)+v
+// The same filters apply to the visible period and each month in Insights.
+data class JournalFilter(
+    val account:String="All accounts", val kind:String="All types", val query:String=""
+){
+    fun matches(t:Tx):Boolean =
+        (account=="All accounts" || account==t.account || account==t.to) &&
+        (kind=="All types" || kind==t.type) &&
+        (query.isBlank() || "${t.note} ${t.tags} ${t.category} ${t.account} ${t.to} ${raw(t.amount)}".contains(query,true))
+}
+
+fun Tx.chartCategory()=if(fee>0)"Fees" else category
+
+// Assign palette positions before narrowing the pie to one category.
+data class Slice(val name:String,val amount:Long,val colorIndex:Int)
+
+fun List<Tx>.pieSlices(income:Boolean):List<Slice> =
+    groupingBy{it.chartCategory()}
+        .fold(0L){total,t-> total + if(income)t.income() else t.spent()}
+        .filterValues{it>0}.entries.sortedByDescending{it.value}
+        .mapIndexed{i,entry-> Slice(entry.key,entry.value,i)}
+
+fun Timeline.sixMonthTrend(
+    end:YearMonth, startDay:Int, income:Boolean, category:String?, filter:JournalFilter
+):List<Pair<String,Long>> = (5 downTo 0).map { offset ->
+    val month=end.minusMonths(offset.toLong())
+    val rows=window(month.atDay(startDay).toString(),month.plusMonths(1).atDay(startDay).toString())
+    val total=rows.sumOf { t ->
+        when {
+            category!=null && t.chartCategory()!=category -> 0L
+            !filter.matches(t) -> 0L
+            income -> t.income()
+            else -> t.spent()
         }
     }
-    return totals
+    month.month.name.take(3) to total
 }
