@@ -3,6 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/rashid-mk/paisa?include_prereleases&label=version)](https://github.com/rashid-mk/paisa/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2010%2B-brightgreen)](https://github.com/rashid-mk/paisa/releases)
 [![Build](https://img.shields.io/badge/build-Gradle%209.1-blue)](https://github.com/rashid-mk/paisa)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 A private, offline Android expense tracker with a local Wi-Fi PC editor. No login, no ads, no bank connections, no permanent server. Your data stays on your device.
 
