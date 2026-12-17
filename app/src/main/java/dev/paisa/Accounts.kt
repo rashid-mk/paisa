@@ -162,6 +162,7 @@ private fun groupIcon(group:String):ImageVector=when(group){
     Page(toolTitle(page),back){
         if(page!="Security") Hint(toolDetail(page))
         when(page){
+            "Support"->SupportPaisa()
             "Import & backup"->Files(b)
             "Preferences"->{
                 Panel{

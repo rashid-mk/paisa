@@ -20,7 +20,7 @@ w.fetch=async (url,opts)=>{
 }
 const wait=()=>new Promise(resolve=>setTimeout(resolve,100))
 async function test(){
- w.eval(readFileSync(dir+'app.js','utf8'))
+ w.eval(readFileSync('../app/build/generated/pcAssets/app.js','utf8'))
  await wait()
  const input=d.querySelector('input')
  async function pair(val){

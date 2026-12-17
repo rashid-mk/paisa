@@ -10,13 +10,23 @@ android {
         applicationId 'dev.paisa'
         minSdk 29
         targetSdk 35
-        versionCode 7
-        versionName '0.3.2'
+        versionCode 8
+        versionName '0.4.0'
     }
     buildTypes.debug.applicationIdSuffix = '.qa'
+    sourceSets.main.assets.srcDir('build/generated/pcAssets')
     buildFeatures { compose true }
     packaging.resources.excludes += ['META-INF/INDEX.LIST','META-INF/DEPENDENCIES']
 }
+// Bundle the desktop editor from source. Install locked npm dependencies first.
+def pcBundle = tasks.register('bundlePc', Exec) {
+    workingDir rootProject.file('pc')
+    inputs.files(rootProject.files('pc/app.tsx', 'pc/package.json', 'pc/package-lock.json')).withPropertyName('pcSources')
+    outputs.file(layout.buildDirectory.file('generated/pcAssets/app.js'))
+    commandLine System.getProperty('os.name').startsWith('Windows') ? 'npm.cmd' : 'npm', 'run', 'build'
+}
+tasks.named('preBuild').configure { dependsOn pcBundle }
+
 dependencies {
     implementation platform('androidx.compose:compose-bom:2026.03.01')
     implementation 'androidx.activity:activity-compose:1.13.0'

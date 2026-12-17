@@ -1,5 +1,18 @@
 # Change log
 
+## 0.4.0 — Community release (version code 8, in preparation)
+
+- Added Support Paisa in More, with voluntary support, a public issue tracker, source code and privacy information.
+- Build the browser editor from pinned sources and include F-Droid listing metadata.
+
+## 0.3.2
+
+- Use true black backgrounds in dark mode and remove the balance card from Insights.
+
+## 0.3.1
+
+- Filter the six-month trend by category, match pie colours and clear the selection beside the chart.
+
 ## 0.3.0 — Android redesign
 
 Version code 5. Release date: 17 December 2026.

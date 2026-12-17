@@ -39,7 +39,9 @@ private val groupsOfTools=listOf(
         Tool("PC Manager","Connect a computer","Edit your entries over the same Wi-Fi network.",Icons.Rounded.Devices,"pc desktop browser")),
     "Personalise" to listOf(
         Tool("Security","App lock","Choose how to unlock Paisa.",Icons.Rounded.Fingerprint,"security privacy password pin biometric fingerprint face"),
-        Tool("Preferences","App preferences","Change colours, dates, widgets and reminders.",Icons.Rounded.Tune,"appearance theme dark light settings carry paise notification")))
+        Tool("Preferences","App preferences","Change colours, dates, widgets and reminders.",Icons.Rounded.Tune,"appearance theme dark light settings carry paise notification")),
+    "Community" to listOf(
+        Tool("Support","Support Paisa","Optional donations, feedback and source code.",Icons.Rounded.FavoriteBorder,"donate donation tip help github contribute privacy")))
 private val toolsById=groupsOfTools.flatMap{it.second}.associateBy{it.id}
 fun toolTitle(id:String)=toolsById[id]?.title?:id
 fun toolDetail(id:String)=toolsById[id]?.explanation?:""

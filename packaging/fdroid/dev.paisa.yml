@@ -1,0 +1,29 @@
+Categories:
+  - Finance Manager
+License: MIT
+AuthorName: rashid-mk
+SourceCode: https://github.com/rashid-mk/paisa
+IssueTracker: https://github.com/rashid-mk/paisa/issues
+Changelog: https://github.com/rashid-mk/paisa/blob/HEAD/CHANGELOG.md
+
+AutoName: Paisa
+
+RepoType: git
+Repo: https://github.com/rashid-mk/paisa.git
+
+Builds:
+  - versionName: 0.4.0
+    versionCode: 8
+    commit: v0.4.0
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y nodejs npm
+    gradle:
+      - yes
+    build: npm --prefix ../pc ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+AutoUpdateMode: Version v%v
+UpdateCheckMode: Tags
+CurrentVersion: 0.4.0
+CurrentVersionCode: 8

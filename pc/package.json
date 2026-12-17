@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "build": "esbuild app.tsx --bundle --minify --outfile=../app/src/main/assets/app.js --legal-comments=inline",
+    "build": "esbuild app.tsx --bundle --minify --outfile=../app/build/generated/pcAssets/app.js --legal-comments=inline",
     "test": "tsc --noEmit --strict --jsx react --target es2020 --moduleResolution node --esModuleInterop app.tsx && npm run build && node test.cjs"
   },
   "dependencies": {

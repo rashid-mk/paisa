@@ -34,5 +34,11 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: pc/package-lock.json
+      - run: npm --prefix pc ci --omit=dev --ignore-scripts
+      - name: Test and assemble from source
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease

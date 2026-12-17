@@ -8,7 +8,11 @@
 
 A private, offline Android expense tracker with a local Wi-Fi PC editor. No login, no ads, no bank connections, no permanent server. Your data stays on your device.
 
-**Latest release:** [v0.3.0 (pre-release)](https://github.com/rashid-mk/paisa/releases/tag/v0.3.0) · [Download APK](https://github.com/rashid-mk/paisa/releases/download/v0.3.0/Paisa-0.3.0.apk)
+## Support Paisa
+
+The default Android build is free and open source. All features are available without payment. Use **More → Support Paisa** for [donations and feedback](SUPPORT.md). External links open outside the app. See the [privacy policy](PRIVACY.md).
+
+The [F-Droid submission files](packaging/fdroid/) are in preparation. The project is not yet listed. If switching between differently signed builds, export and verify an encrypted backup first. Android blocks in-place updates signed by another key. Uninstalling erases local data.
 
 ## Highlights
 
@@ -98,14 +102,14 @@ Use a trusted private IPv4 Wi-Fi network. Open More, Connect a computer and star
 
 ## Build and tests
 
-Use JDK 17 and Android SDK Platform 37. Set JAVA_HOME and ANDROID_HOME or configure sdk.dir in local.properties. The wrapper uses Gradle 9.1.0. AGP 9.0.1 warns that its tested compile SDK range ends at 36.1.
+Use OpenJDK 17, Android SDK Platform 37, Node.js 18+ and npm 9+. Set JAVA_HOME and ANDROID_HOME or configure sdk.dir in local.properties. The wrapper uses Gradle 9.1.0. AGP 9.0.1 warns that its tested compile SDK range ends at 36.1.
 
 ```sh
 (cd pc && npm ci && npm test)
 ./gradlew :app:testDebugUnitTest :app:assembleRelease
 ```
 
-The compiled PC assets are checked into the Android project. Rebuild them after changing TypeScript. The release configuration reads a local PKCS12 keystore at `.signing/paisa.p12`, alias paisa, and the password from `.signing/pass`. Both files are ignored by Git. Back up this directory privately and separately from the source before moving the workspace. Losing it prevents in-place updates. With no key the release build is unsigned. Never publish the key or password.
+Gradle builds the PC editor from TypeScript. For an Android-only build, install the locked dependencies with `npm --prefix pc ci --omit=dev --ignore-scripts` before running Gradle. The release configuration reads a local PKCS12 keystore at `.signing/paisa.p12`, alias paisa, and the password from `.signing/pass`. Both files are ignored by Git. Back up this directory privately and separately from the source before moving the workspace. Losing it prevents in-place updates. With no key the release build is unsigned. Never publish the key or password.
 
 See the [change log](CHANGELOG.md), [implementation notes and acceptance checks](CHECKLIST.md) and the [Room schema](app/schemas/dev.paisa.Vault/1.json).
 
