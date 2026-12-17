@@ -120,6 +120,10 @@ pc/         PC editor (TypeScript + React)
 - [Implementation notes and acceptance checks](CHECKLIST.md)
 - [Room schema](app/schemas/dev.paisa.Vault/1.json)
 
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
 ## Contributing
 
 This is a personal project. Issues and suggestions are welcome via GitHub issues.
