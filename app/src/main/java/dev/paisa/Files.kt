@@ -78,7 +78,11 @@ import kotlinx.coroutines.*
             message="Matched ${matched.size} of ${uris.size} files by name"
         }
     }
+    var tool by remember{mutableStateOf("")}
     val p=preview
+    BackHandler(tool!=""||p!=null){
+        if(p!=null)preview=null else{tool="";pass="";message=""}
+    }
     if(p!=null){
         Panel{
             Heading("Review changes")
@@ -105,33 +109,53 @@ import kotlinx.coroutines.*
                 }
             }
         }
+    }else if(tool==""){
+        val scheduled=a.prefs.contains("dest")
+        SectionLabel("Keep your data safe")
+        SettingLink(Icons.Rounded.CloudUpload,"Back up now","Save a password-protected copy with your receipts.",0,3,{tool="Back up now"})
+        SettingLink(Icons.Rounded.Schedule,"Daily backup",if(scheduled)"Last saved · "+a.prefs.getString("last","Pending") else "Choose a file on this phone or in Google Drive.",1,3,{tool="Daily backup"})
+        SettingLink(Icons.Rounded.Restore,"Restore Paisa","Preview a saved .paisa file before replacing anything.",2,3,{tool="Restore Paisa"})
+        SectionLabel("Move your records")
+        SettingLink(Icons.Rounded.FileOpen,"Import transactions","Bring in Money Manager, Excel or CSV records.",0,3,{
+            mode="Import";read.launch(arrayOf("*/*"))
+        })
+        SettingLink(Icons.Rounded.PhotoLibrary,"Match receipts","Attach photos whose names match imported entries.",1,3,{photos.launch(arrayOf("image/*"))})
+        SettingLink(Icons.Rounded.TableChart,"Export a spreadsheet","Save an Excel or CSV file without a password.",2,3,{tool="Export a spreadsheet"})
+        if(message!="") Text(message,color=scheme.primary)
     }else{
+        TextButton({tool="";pass="";message=""}){Text("All backup options")}
         Panel{
-            SectionLabel("Import and export")
-            Heading("Move your history")
-            Hint("Select a copy of a Money Manager SQLite backup, Excel (.xlsx) or UTF-8 CSV. Check totals before importing.")
-            Button({mode="Import";read.launch(arrayOf("*/*"))},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp)){Text("Preview import")}
-            OutlinedButton({photos.launch(arrayOf("image/*"))},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp)){Text("Match receipt files by name")}
-            Hint("Only applies to imports with filename metadata. Otherwise attach receipts in the entry editor.")
-            HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
-            OutlinedButton({excel.launch("Paisa-${today()}.xlsx")},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp)){Text("Export unencrypted Excel")}
-            OutlinedButton({csv.launch("Paisa-${today()}.csv")},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp)){Text("Export unencrypted CSV")}
-        }
-        Panel{
-            SectionLabel("Encrypted backups")
-            Heading("Safe backups")
-            Hint("Use a unique passphrase of 10+ characters. Keep it safely. It is required to recover your data on another phone.")
-            Field("Backup passphrase",pass,password=true){pass=it}
-            Button({mode="Backup";write.launch("Paisa-${today()}.paisa")},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp),enabled=pass.length>=10){Text("Save backup")}
-            OutlinedButton({mode="Restore";read.launch(arrayOf("*/*"))},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),enabled=pass.length>=10){Text("Preview restore")}
-            Hint("Choose a writable document in local storage or Google Drive if available. Scheduled backups overwrite this file daily. Keep a separate recovery copy.")
-            OutlinedButton({mode="Schedule";write.launch("Paisa-daily.paisa")},Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),enabled=pass.length>=10){Text("Schedule daily backup")}
-            if(a.prefs.contains("dest")){
-                Hint("Last scheduled backup: "+a.prefs.getString("last","Pending"))
-                TextButton({a.prefs.edit().remove("dest").remove("secret").apply();message="Scheduling stopped"}){Text("Stop scheduled backups",color=scheme.error)}
+            Heading(tool)
+            if(tool=="Export a spreadsheet"){
+                Hint("Anyone with this file can see your entries. Keep it somewhere private.")
+                Button({excel.launch("Paisa-${today()}.xlsx")},Modifier.fillMaxWidth()){Text("Save Excel file")}
+                OutlinedButton({csv.launch("Paisa-${today()}.csv")},Modifier.fillMaxWidth()){Text("Save CSV file")}
+            }else{
+                val restore=tool=="Restore Paisa"
+                val daily=tool=="Daily backup"
+                Hint(when{
+                    restore->"Use the password you chose when saving this backup."
+                    daily->"Choose a file that Android can update daily. Each backup replaces the previous copy. Keep a separate copy too."
+                    else->"Pick a password just for this backup. You’ll need it to restore your data, even on another phone."
+                })
+                Field("Backup password",pass,password=true){pass=it}
+                if(!restore)Hint("Use at least 10 characters. Store this password somewhere safe.")
+                Button({
+                    when{
+                        restore->{mode="Restore";read.launch(arrayOf("*/*"))}
+                        daily->{mode="Schedule";write.launch("Paisa-daily.paisa")}
+                        else->{mode="Backup";write.launch("Paisa-${today()}.paisa")}
+                    }
+                },Modifier.fillMaxWidth().heightIn(min=52.dp),enabled=pass.length>=10){
+                    Text(if(restore)"Choose file to preview" else "Choose where to save")
+                }
+                if(daily&&a.prefs.contains("dest")){
+                    Hint("Last saved · "+a.prefs.getString("last","Pending"))
+                    TextButton({a.prefs.edit().remove("dest").remove("secret").apply();message="Daily backups stopped"}){Text("Stop daily backups",color=scheme.error)}
+                }
             }
-            Hint(a.prefs.getString("workerError","")?:"")
-            if(message.isNotBlank())Text(message,color=scheme.primary,fontWeight=FontWeight.SemiBold)
+            if(message!="")Text(message,color=scheme.primary)
         }
     }
+    if(!a.prefs.getString("workerError","").isNullOrEmpty())Hint("Couldn’t finish a scheduled task. Check backup access and recurring payments.")
 }

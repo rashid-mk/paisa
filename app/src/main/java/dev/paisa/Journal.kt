@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.*
@@ -24,23 +25,37 @@ import kotlin.math.*
 import java.time.temporal.TemporalAdjusters
 
 @Composable fun Summary(labels:List<String>,values:List<Long>,decimals:Boolean=true){
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(heroBrush).padding(22.dp)){
-        Column{
-            Text(labels[2],color=Color.White.copy(alpha=.78f),fontSize=13.sp,fontWeight=FontWeight.Medium)
-            Spacer(Modifier.height(2.dp))
-            Text(money(values[2],decimals),fontSize=34.sp,fontWeight=FontWeight.Bold,color=Color.White,letterSpacing=(-0.8).sp,maxLines=1)
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                listOf(0 to lime,1 to Color(0xffffc2b8)).forEach{(i,tone)->
-                    Surface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp),color=Color.White.copy(alpha=.1f)){
-                        Column(Modifier.padding(horizontal=14.dp,vertical=11.dp)){
-                            Text(labels[i],fontSize=12.sp,color=Color.White.copy(alpha=.75f))
-                            Spacer(Modifier.height(2.dp))
-                            Text(money(values[i],decimals),fontWeight=FontWeight.SemiBold,fontSize=15.sp,color=tone,maxLines=1)
-                        }
-                    }
+    var hidden by remember{mutableStateOf(false)}
+    val theme=scheme
+    val dark=theme.background.luminance()<0.4f
+    val base=if(dark)theme.primaryContainer else theme.primary
+    val fg=if(dark)theme.onPrimaryContainer else theme.onPrimary
+    val hero=if(dark)theme.primary else Color(0xffdeff9b)
+    Surface(color=base,contentColor=fg,shape=RoundedCornerShape(32.dp)){
+        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text(labels[2],Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+                IconButton({hidden=!hidden},Modifier.size(42.dp)){
+                    Icon(if(hidden)Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,if(hidden)"Show amounts" else "Hide amounts")
                 }
             }
+            val value=if(hidden)"••••••" else money(values[2],decimals)
+            Text(value,fontWeight=FontWeight.SemiBold,letterSpacing=(-1).sp,fontSize=if(value.length>12)28.sp else 38.sp,lineHeight=42.sp)
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment=Alignment.CenterVertically){
+                repeat(2){i->
+                    Column(Modifier.weight(1f)){
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Icon(if(i==0)Icons.Rounded.SouthWest else Icons.Rounded.NorthEast,null,Modifier.size(17.dp),tint=if(i==0)hero else fg)
+                            Spacer(Modifier.width(5.dp))
+                            Text(labels[i],style=MaterialTheme.typography.labelMedium)
+                        }
+                        Text(if(hidden)"••••" else money(values[i],decimals),fontWeight=FontWeight.SemiBold,color=if(i==0)hero else fg)
+                    }
+                    if(i==0){Box(Modifier.padding(horizontal=12.dp).size(1.dp,34.dp).background(fg.copy(alpha=.3f)))}
+                }
+            }
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -50,11 +65,23 @@ import java.time.temporal.TemporalAdjusters
     val glyph=when{selected->"✓";t.type=="Transfer"->"⇄";else->cat?.icon?:"•"}
     Surface(shape=RoundedCornerShape(18.dp),
         color=if(selected)scheme.primaryContainer else scheme.surface,
-        border=BorderStroke(1.dp,if(selected)Color.Transparent else scheme.outlineVariant.copy(alpha=.5f)),
-        modifier=Modifier.padding(vertical=3.dp).combinedClickable(onClick=click,onLongClick=long)){
+
+        modifier=Modifier.padding(vertical=1.dp).combinedClickable(onClick=click,onLongClick=long)){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
-            Box(Modifier.size(42.dp).background(if(selected)scheme.primary.copy(alpha=.16f) else scheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){
-                Text(glyph,fontSize=19.sp)
+            Box(Modifier.size(42.dp).background(if(plus)scheme.tertiaryContainer else if(t.type=="Transfer")scheme.primaryContainer else scheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){
+                val icon=when{
+                    selected->Icons.Rounded.Check
+                    t.type=="Transfer"->Icons.Rounded.SwapHoriz
+                    t.category=="Food"->Icons.Rounded.Restaurant
+                    t.category=="Transport"->Icons.Rounded.DirectionsCar
+                    t.category=="Shopping"->Icons.Rounded.ShoppingBag
+                    t.category=="Salary"->Icons.Rounded.Work
+                    t.category=="Bills"->Icons.Rounded.Receipt
+                    t.category=="Home"->Icons.Rounded.Home
+                    t.category=="Health"->Icons.Rounded.Favorite
+                    else->null
+                }
+                if(icon==null)Text(glyph,fontSize=19.sp)else Icon(icon,null,tint=if(plus)scheme.onTertiaryContainer else scheme.onSecondaryContainer)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)){
@@ -129,7 +156,7 @@ fun compactMoney(paise:Long):String {
 }
 @Composable fun Budgets(s:Settings,month:YearMonth,list:List<Tx>){
     val keys=remember(s.budgets){s.budgets.keys.map{it.substringAfter('|')}.distinct()}
-    if(keys.isEmpty()){Hint("Set monthly limits in More → Budgets.");return}
+    if(keys.isEmpty()){Hint("Set a limit in More → Spending limits.");return}
     keys.forEach{k->
         val limit=s.budgets["$month|$k"]?:s.budgets[k]?:return@forEach
         val spent=list.filter{it.category==k||it.category.startsWith("$k › ")}.sumOf{it.spent()}
@@ -164,18 +191,21 @@ fun compactMoney(paise:Long):String {
     val first=m.atDay(s.month)
     val from=when(mode){"Year","Monthly"->m.withMonth(1).atDay(s.month);"Custom"->LocalDate.parse(start);"Week"->LocalDate.parse(start).with(TemporalAdjusters.previousOrSame(DayOfWeek.of(s.week)));else->first}
     val until=when(mode){"Year","Monthly"->from.plusYears(1);"Custom"->LocalDate.parse(end).plusDays(1);"Week"->from.plusWeeks(1);else->first.plusMonths(1)}
-    val all=remember(b.rows){b.rows.sortedWith(compareByDescending<Tx>{it.date}.thenByDescending{it.time})}
+    val index=b.timeline
+    val all=index.sorted
     val lo=from.toString();val hi=until.toString()
     val list=remember(all,lo,hi,acc,kind,cat,q,day){
-        all.filter{t->t.date>=lo&&t.date<hi&&(day==""||day==t.date)&&
+        val range=index.window(lo,hi)
+        if(day=="" && acc=="All accounts" && kind=="All types" && cat=="All categories" && q.isBlank())range
+        else range.filter{t->(day==""||day==t.date)&&
             (acc=="All accounts"||acc==t.account||acc==t.to)&&(kind=="All types"||kind==t.type)&&
             (cat=="All categories"||cat==t.category||cat=="Fees"&&t.fee>0)&&
             (q.isBlank()||"${t.note} ${t.tags} ${t.category} ${t.account} ${t.to} ${raw(t.amount)}".contains(q,true))}
     }
-    val budgetRows=remember(all,lo,hi,m,s.month){
+    val budgetRows=remember(index,mode,stats,m,s.month){
         val min=first.toString()
         val max=first.plusMonths(1).toString()
-        all.filter{it.date>=min&&it.date<max}
+        if(stats||mode=="Total")index.window(min,max) else emptyList()
     }
     val statsMonths=remember(all,stats,s.month,chart){
         if(stats)all.monthTotals(s.month,chart=="Income") else emptyMap()
@@ -187,15 +217,15 @@ fun compactMoney(paise:Long):String {
             else->t.date
         }}.map{(label,rows)->Triple(label,rows,rows.sumOf{it.income()-it.spent()})}
     }
-    val pieParts=remember(list,chart){
-        list.groupBy{if(it.fee>0)"Fees" else it.category}.mapValues{(_,v)->v.sumOf{if(chart=="Income")it.income() else it.spent()}}
+    val pieParts=remember(list,chart,stats){
+        if(!stats)emptyMap() else list.groupBy{if(it.fee>0)"Fees" else it.category}.mapValues{(_,v)->v.sumOf{if(chart=="Income")it.income() else it.spent()}}
     }
     val calendarTotals=remember(list,mode){
         if(mode=="Calendar")list.groupBy{it.date}.mapValues{it.value.sumOf{t->t.spent()}} else emptyMap()
     }
     val income=remember(list){list.sumOf{it.income()}}
     val spent=remember(list){list.sumOf{it.spent()}}
-    val carry=remember(s.carry,stats,all,lo){if(s.carry&&!stats)all.filter{it.date<lo}.sumOf{it.income()-it.spent()} else 0L}
+    val carry=remember(s.carry,stats,all,lo){if(s.carry&&!stats)index.carry(lo) else 0L}
     fun shift(n:Long){
         when(mode){"Week"->start=LocalDate.parse(start).plusWeeks(n).toString();"Year","Monthly"->m=m.plusYears(n);else->m=m.plusMonths(n)}
     }
@@ -204,18 +234,18 @@ fun compactMoney(paise:Long):String {
     Column{
         Row(Modifier.padding(top=6.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically){
             Surface(onClick={shift(-1)},shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.55f)){
-                Box(Modifier.size(38.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ChevronLeft,"Previous",tint=scheme.onSurface)}
+                Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ChevronLeft,"Previous",tint=scheme.onSurface)}
             }
             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable{m=period(LocalDate.now(),s.month);start=today()}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Text(when(mode){"Week"->from.toString();"Custom"->"Custom range";"Year","Monthly"->m.year.toString();else->m.format(DateTimeFormatter.ofPattern("MMM yyyy"))},
                     style=MaterialTheme.typography.headlineSmall,maxLines=1)
             }
             Surface(onClick={shift(1)},shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.55f)){
-                Box(Modifier.size(38.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ChevronRight,"Next",tint=scheme.onSurface)}
+                Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ChevronRight,"Next",tint=scheme.onSurface)}
             }
             Spacer(Modifier.width(6.dp))
             Surface(onClick={filter=!filter},shape=CircleShape,color=if(filter)scheme.primary else scheme.surfaceVariant.copy(alpha=.55f)){
-                Box(Modifier.size(38.dp),contentAlignment=Alignment.Center){Icon(if(filter)Icons.Rounded.Close else Icons.Rounded.Search,"Search and filter",tint=if(filter)scheme.onPrimary else scheme.onSurface)}
+                Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Icon(if(filter)Icons.Rounded.Close else Icons.Rounded.Search,"Search and filter",tint=if(filter)scheme.onPrimary else scheme.onSurface)}
             }
         }
         if(selection.isNotEmpty())Surface(shape=RoundedCornerShape(18.dp),color=scheme.primaryContainer,modifier=Modifier.fillMaxWidth().padding(bottom=6.dp)){
@@ -247,7 +277,7 @@ fun compactMoney(paise:Long):String {
                         Choices(listOf("Spending","Income"),chart){chart=it;cat="All categories"}
                         Pie(pieParts){cat=it}
                         HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
-                        Hint("Last six months · ₹")
+                        SectionLabel("Six-month trend · ₹")
                         Trend((5 downTo 0).map{i->
                             val month=m.minusMonths(i.toLong())
                             month.month.name.take(3) to (statsMonths[month]?:0L)
@@ -276,15 +306,15 @@ fun compactMoney(paise:Long):String {
                     if(list.isEmpty())Column(Modifier.fillMaxWidth().padding(vertical=42.dp),horizontalAlignment=Alignment.CenterHorizontally){
                         Surface(shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.5f)){Box(Modifier.size(72.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ReceiptLong,null,Modifier.size(34.dp),tint=scheme.onSurfaceVariant)}}
                         Spacer(Modifier.height(12.dp))
-                        Text("No entries here",fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-                        Hint(if(stats)"Try a different period." else "Tap + to record a transaction.")
+                        Text(if(stats)"No data for this period" else "No transactions yet",fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+                        Hint(if(stats)"Try a different period." else "Tap + to add income or spending.")
                     }
                 }
             }
             sections.forEach{(label,rows,net)->
                 item(key="section:$label"){
                     Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=4.dp,start=4.dp,end=4.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                        Hint(if(label==today())"Today" else label,Modifier.weight(1f))
+                        Hint(if(label==today())"Today" else if(label==LocalDate.now().minusDays(1).toString())"Yesterday" else label,Modifier.weight(1f))
                         Hint(money(net))
                     }
                     s.memos[label]?.let{Text(it,color=scheme.primary,fontWeight=FontWeight.Medium)}

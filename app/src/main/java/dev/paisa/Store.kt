@@ -49,23 +49,34 @@ class Paisa:Application(){
         val after=change(before)
         if(after===before&&book.value!=null)return before
         val same=before.s==after.s && before.rows==after.rows
-        if(!same) {
+        if(same){
+            if(book.value==null){after.timeline;book.value=after}
+            return before
+        }
+        val entriesUnchanged=before.rows===after.rows && before.s.accounts==after.s.accounts
+        val removed:List<Tx>
+        val dirty:List<Tx>
+        if(entriesUnchanged){
+            after.s.validateSettings()
+            removed=emptyList()
+            dirty=emptyList()
+        }else{
             val original=before.rows.associateBy{it.id}
             after.validateDelta(original)
             val ids=after.rows.mapTo(HashSet(after.rows.size*2)){it.id}
-            val removed=before.rows.filter{it.id !in ids}
-            val dirty=after.rows.filter{original[it.id]!=it}
-            db.runInTransaction {
-                if(removed.isNotEmpty())dao.remove(removed)
-                if(dirty.isNotEmpty())dao.put(dirty)
-                if(before.s.seen!=after.s.seen){
-                    dao.insertIds((after.s.seen-before.s.seen).map{Processed(it)})
-                    dao.deleteIds((before.s.seen-after.s.seen).map{Processed(it)})
-                }
-                if(before.s!=after.s)dao.set(Config(body=json.toJson(after.s.copy(seen=emptySet()))))
-            }
+            removed=before.rows.filter{it.id !in ids}
+            dirty=after.rows.filter{original[it.id]!=it}
         }
-        if(same){if(book.value==null)book.value=after;return before}
+        after.prepare(before)
+        db.runInTransaction {
+            if(removed.isNotEmpty())dao.remove(removed)
+            if(dirty.isNotEmpty())dao.put(dirty)
+            if(before.s.seen!=after.s.seen){
+                dao.insertIds((after.s.seen-before.s.seen).map{Processed(it)})
+                dao.deleteIds((before.s.seen-after.s.seen).map{Processed(it)})
+            }
+            if(before.s!=after.s)dao.set(Config(body=json.toJson(after.s.copy(seen=emptySet()))))
+        }
         val widgetChanged=book.value?.s?.widget!=after.s.widget
         book.value=after
         if(widgetChanged)runCatching{

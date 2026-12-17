@@ -80,7 +80,7 @@ class Server(val data:Paisa,val ip:String):NanoHTTPD(ip,8443){
         fingerprint=fp
         makeSecure(factory,arrayOf("TLSv1.2"))
     }
-    fun valid()=!closed&&android.os.SystemClock.elapsedRealtime()<deadline&&runCatching{data.lan()==ip}.getOrDefault(false)
+    fun valid()=!closed&&android.os.SystemClock.elapsedRealtime()<deadline
     private fun reply(body:String="",status:Response.Status=Response.Status.OK,mime:String="application/json")=
         newFixedLengthResponse(status,mime,body).apply{
             addHeader("Cache-Control","no-store")
@@ -157,6 +157,8 @@ class Server(val data:Paisa,val ip:String):NanoHTTPD(ip,8443){
             }
         }
     }
+    val view=androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(running){view.keepScreenOn=running;onDispose{view.keepScreenOn=false}}
     Page("PC Manager",back){
         Panel{
             Row(verticalAlignment=Alignment.CenterVertically){
@@ -168,7 +170,7 @@ class Server(val data:Paisa,val ip:String):NanoHTTPD(ip,8443){
                     Hint("Private session on this Wi-Fi network")
                 }
             }
-            Hint("Use a trusted Wi-Fi network. The session ends after 15 minutes or when you leave this screen.")
+            Hint("Use a trusted Wi-Fi network. Keep this screen open so the phone does not sleep. The session ends after 15 minutes or when you tap Stop session.")
         }
         server?.let{srv->
             Panel{
@@ -179,7 +181,12 @@ class Server(val data:Paisa,val ip:String):NanoHTTPD(ip,8443){
                 SectionLabel("Single-use pairing code")
                 Text(srv.code,fontSize=32.sp,fontWeight=FontWeight.Bold,letterSpacing=4.sp,color=scheme.primary)
                 HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
-                Hint("Compare the browser certificate SHA-256 fingerprint before accepting the self-signed certificate.")
+                SectionLabel("Steps")
+                Hint("1. Open the full address on your PC. Type https:// at the start.")
+                Hint("2. If the browser shows a privacy warning, open Advanced and choose Proceed. You can check the certificate fingerprint below.")
+                Hint("3. Enter the pairing code above.")
+                SectionLabel("Certificate SHA-256 fingerprint")
+                Hint("Compare this fingerprint if your browser shows it.")
                 Text(srv.fingerprint,fontSize=11.sp,lineHeight=16.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace,color=scheme.onSurfaceVariant)
             }
         }

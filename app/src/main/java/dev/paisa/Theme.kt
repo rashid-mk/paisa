@@ -1,5 +1,9 @@
 package dev.paisa
 import android.os.Build
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -10,6 +14,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,8 +32,8 @@ val round = RoundedCornerShape(24.dp)
 val scheme @Composable get() = MaterialTheme.colorScheme
 val app @Composable get() = LocalContext.current.applicationContext as Paisa
 val modes = listOf("Daily","Calendar","Weekly","Monthly","Total")
-val tabs = listOf("Transactions","Stats","Accounts","More")
-val icons = listOf(Icons.Rounded.ReceiptLong, Icons.Rounded.DonutLarge, Icons.Rounded.AccountBalanceWallet, Icons.Rounded.GridView)
+val tabs = listOf("Activity","Insights","Accounts","More")
+val icons = listOf(Icons.Rounded.ReceiptLong, Icons.Rounded.DonutLarge, Icons.Rounded.AccountBalanceWallet, Icons.Rounded.Widgets)
 
 val heroBrush = Brush.linearGradient(listOf(heroStart, heroEnd))
 
@@ -86,6 +91,16 @@ private val paisaShapes = Shapes(
         if(dynamic){
             if(dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         }else when(accent){
+            "Iris"->if(dark)darkColorScheme(
+                primary=Color(0xffcac0ff),onPrimary=Color(0xff2f205e),primaryContainer=Color(0xff493883),onPrimaryContainer=Color(0xffebe6ff),
+                secondaryContainer=Color(0xff3c3852),onSecondaryContainer=Color(0xffeae5fe),tertiaryContainer=Color(0xff354e45),onTertiaryContainer=Color(0xffb5f6d9),
+                background=Color(0xff121118),surface=Color(0xff201f29),surfaceVariant=Color(0xff393743),
+                onSurface=Color(0xfff5f1ff),onSurfaceVariant=Color(0xffcac6d6))
+            else lightColorScheme(
+                primary=Color(0xff5642b5),onPrimary=Color.White,primaryContainer=Color(0xffe4ddff),onPrimaryContainer=Color(0xff2c195f),
+                secondaryContainer=Color(0xffebe6f7),onSecondaryContainer=Color(0xff39334f),tertiaryContainer=Color(0xffc9f1dd),onTertiaryContainer=Color(0xff0f4638),
+                background=Color(0xfff3f2f9),onBackground=Color(0xff1d1b28),surface=Color.White,surfaceVariant=Color(0xffe7e4f0),
+                onSurface=Color(0xff1d1b28),onSurfaceVariant=Color(0xff555268),outlineVariant=Color(0xffd3cfdf))
             "Blue"->if(dark) darkScheme(Color(0xffaec6ff),Color(0xff173a84),Color(0xffd9e2ff)) else lightScheme(Color(0xff3357a8),Color(0xffd9e2ff),Color(0xff001944))
             "Plum"->if(dark) darkScheme(Color(0xfff2b3e4),Color(0xff6a2b60),Color(0xfffcd7f1)) else lightScheme(Color(0xff85427a),Color(0xfffcd7f1),Color(0xff380038))
             else->if(dark) darkScheme(Color(0xff7fd9bc),Color(0xff005142),Color(0xffbff2e2)) else lightScheme(Color(0xff006b57),Color(0xffc2f3e3),Color(0xff002019))
@@ -96,7 +111,7 @@ private val paisaShapes = Shapes(
 
 @Composable fun Heading(name:String, modifier:Modifier=Modifier){Text(name,modifier,style=MaterialTheme.typography.headlineSmall)}
 @Composable fun Hint(text:String, modifier:Modifier=Modifier, maxLines:Int=Int.MAX_VALUE){Text(text,modifier,color=scheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,lineHeight=18.sp,maxLines=maxLines,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}
-@Composable fun SectionLabel(text:String){Text(text.uppercase(),color=scheme.primary,style=MaterialTheme.typography.labelMedium,letterSpacing=1.1.sp,modifier=Modifier.padding(top=8.dp,bottom=2.dp))}
+@Composable fun SectionLabel(text:String){Text(text,color=scheme.primary,style=MaterialTheme.typography.titleSmall,modifier=Modifier.padding(start=5.dp,top=14.dp,bottom=5.dp))}
 @Composable fun Action(icon:ImageVector,name:String,f:()->Unit){IconButton(f){Icon(icon,name,tint=scheme.onSurfaceVariant)}}
 @Composable fun Field(label:String,v:String,num:Boolean=false,password:Boolean=false,f:(String)->Unit){
     OutlinedTextField(v,f,label={Text(label)},singleLine=true,shape=RoundedCornerShape(16.dp),
@@ -109,11 +124,37 @@ private val paisaShapes = Shapes(
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Choices(options:List<String>,value:String,set:(String)->Unit){
-    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
-        options.forEach{v->FilterChip(value==v,{set(v)},label={Text(v)},shape=CircleShape,
-            colors=FilterChipDefaults.filterChipColors(
-                containerColor=scheme.surfaceVariant.copy(alpha=.55f),
-                selectedContainerColor=scheme.primary,selectedLabelColor=scheme.onPrimary))}
+    val compact=options==types || options==modes+"Custom"
+    val visible=if(compact)options.take(3) else options
+    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        visible.forEachIndexed{i,v->
+            val selected=value==v
+            val radius by animateDpAsState(if(selected)24.dp else 6.dp,label="Choice shape")
+            val left=if(i==0)24.dp else radius
+            val right=if(!compact&&i==visible.lastIndex)24.dp else radius
+            Box(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(left,right,right,left))
+                .background(if(selected)scheme.primary else scheme.surfaceVariant)
+                .selectable(selected=selected,role=Role.RadioButton,onClick={set(v)})
+                .padding(horizontal=if(compact)10.dp else 13.dp,vertical=10.dp),contentAlignment=Alignment.Center){
+                Text(v,style=MaterialTheme.typography.labelLarge,color=if(selected)scheme.onPrimary else scheme.onSurfaceVariant)
+            }
+        }
+        if(compact){
+            var open by remember{mutableStateOf(false)}
+            Box{
+                val active=value !in visible
+                Surface({open=true},color=if(active)scheme.primary else scheme.surfaceVariant,
+                    shape=if(active)CircleShape else RoundedCornerShape(6.dp,24.dp,24.dp,6.dp)){
+                    Row(Modifier.heightIn(min=48.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
+                        if(active)Text(value,style=MaterialTheme.typography.labelLarge)
+                        Icon(Icons.Rounded.ExpandMore,"More options")
+                    }
+                }
+                DropdownMenu(expanded=open,onDismissRequest={open=false}){
+                    options.drop(3).forEach{option->DropdownMenuItem(text={Text(option)},onClick={open=false;set(option)})}
+                }
+            }
+        }
     }
 }
 @Composable fun Pick(label:String,options:List<String>,value:String,set:(String)->Unit){
@@ -132,28 +173,32 @@ private val paisaShapes = Shapes(
         }
     }
 }
-@Composable fun Toggle(label:String,value:Boolean,set:(Boolean)->Unit){
-    Row(Modifier.fillMaxWidth().clickable{set(!value)}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
-        Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
-        Switch(value,set)
+@Composable fun Toggle(label:String,value:Boolean,detail:String="",set:(Boolean)->Unit){
+    Row(Modifier.fillMaxWidth().toggleable(value,role=Role.Switch,onValueChange=set).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f).padding(end=12.dp)){
+            Text(label,style=MaterialTheme.typography.bodyLarge)
+            if(detail.isNotEmpty())Hint(detail)
+        }
+        Switch(value,null)
     }
 }
 @Composable fun Panel(body:@Composable ColumnScope.()->Unit){
-    Surface(shape=round,color=scheme.surface,border=BorderStroke(1.dp,scheme.outlineVariant.copy(alpha=.55f)),modifier=Modifier.fillMaxWidth()){
+    Surface(shape=round,color=scheme.surface,modifier=Modifier.fillMaxWidth()){
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
     }
 }
-@Composable fun Page(title:String,back:()->Unit,body:@Composable ColumnScope.()->Unit){
+@Composable fun Page(title:String,back:()->Unit,footer:(@Composable ()->Unit)?=null,body:@Composable ColumnScope.()->Unit){
     BackHandler(onBack=back)
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp)){
         Row(Modifier.padding(top=6.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically){
             Surface(onClick=back,shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.6f)){
-                Box(Modifier.size(42.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ArrowBack,"Back",tint=scheme.onSurface)}
+                Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ArrowBack,"Back",tint=scheme.onSurface)}
             }
             Spacer(Modifier.width(12.dp))
             Heading(title)
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=body)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
+        footer?.invoke()
     }
 }
 @Composable fun Confirm(text:String,close:()->Unit,ok:()->Unit){

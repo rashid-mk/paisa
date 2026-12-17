@@ -14,6 +14,35 @@ function Bars({totals}:{totals:Record<string,number>}){
  const max=Math.max(...Object.values(totals).map(Math.abs),1)
  return <>{Object.entries(totals).map(([k,v])=><div className="bar" key={k}><span>{k}</span><strong>{money(v)}</strong><div style={{width:Math.abs(v)*100/max+'%'}}/></div>)}</>
 }
+function reports(book:Book,filter:string,account:string,sort:string){
+ const accounts=Object.keys(book.accounts)
+ const query=filter.trim().toLowerCase()
+ const list=book.rows.filter(({tx:t})=>(!account||[t.account,t.to].includes(account))&&(!query||[t.date,t.category,t.note,t.tags,t.type,t.account,t.to].join(' ').toLowerCase().includes(query)))
+    .sort((a,b)=>sort==='Amount'?Number(b.price)-Number(a.price):sort==='Category'?a.tx.category.localeCompare(b.tx.category):((b.tx.date+b.tx.time).localeCompare(a.tx.date+a.tx.time))*(sort==='Newest'?1:-1))
+ let income=0,spent=0
+ const categories:Record<string,number>=Object.create(null),months:Record<string,number>=Object.create(null)
+ for(const {tx:t,price,cost} of list){
+    const amount=Number(price),fee=Number(cost)
+    const expense=t.type==='Expense'?amount:t.type==='Refund'?-amount:fee
+    const revenue=t.type==='Income'?amount:0
+    const month=t.date.slice(0,7)
+    const cat=fee?'Fees':t.category
+    income+=revenue;spent+=expense
+    if(expense)categories[cat]=(categories[cat]||0)+expense
+    months[month]=(months[month]||0)+revenue-expense
+ }
+ const history:Record<string,number>={}
+ if(account){
+    let current=Number(book.accounts[account])
+    for(const r of [...book.rows].sort((a,b)=>b.tx.date.localeCompare(a.tx.date))){
+        const t=r.tx,month=t.date.slice(0,7)
+        history[month]??=current
+        if(t.account===account)current-=(['Expense','Transfer'].includes(t.type)?-1:1)*Number(r.price)-Number(r.cost)
+        if(t.to===account)current-=Number(r.price)
+    }
+ }
+ return {accounts,list,income,spent,categories,months,history}
+}
 function App(){
  const [book,setBook]=useState<Book|null>(null),[token,setToken]=useState(''),[code,setCode]=useState(''),[error,setError]=useState('')
  const [filter,search]=useState(''),[account,select]=useState(''),[sort,order]=useState('Newest'),[picked,pick]=useState<string[]>([])
@@ -36,40 +65,18 @@ function App(){
  async function change(update:object){
     setBook(await request('change',{...update,version:book?.version}));edit(null);pick([])
  }
- const head=<header><b><i>P</i> Paisa</b><span>PC Manager</span><small>Private session</small></header>
+ const query=React.useDeferredValue(filter)
+ const report=React.useMemo(()=>book&&reports(book,query,account,sort),[book,query,account,sort])
+ const head=<header><b><i>P</i> Paisa</b><span>Connected workspace</span><small>Private session</small></header>
  const alert=error&&<p role="alert">{error}</p>
  if(!book)return <>{head}<form className="pair" onSubmit={e=>{e.preventDefault();run(reload)}}>
- <small>CONNECT YOUR PHONE</small><h1>Pair with Paisa</h1><p>Check the certificate fingerprint and enter the code shown in PC Manager.</p>
+ <small>CONNECT YOUR PHONE</small><h1>Pair with Paisa</h1><p>In Paisa, tap More → Connect a computer. Check the certificate fingerprint, then enter your one-time code.</p>
  <input aria-label="Pairing code" value={code} onChange={e=>setCode(e.target.value)} placeholder="8-digit code" required pattern="[0-9]{8}"/>
  <button disabled={pending}>Connect</button>{alert}</form></>
- const accounts=Object.keys(book.accounts)
- const list=book.rows.filter(({tx:t})=>(!account||[t.account,t.to].includes(account))&&[t.date,t.category,t.note,t.tags,t.type,t.account,t.to].join(' ').toLowerCase().includes(filter.toLowerCase()))
-    .sort((a,b)=>sort==='Amount'?Number(b.price)-Number(a.price):sort==='Category'?a.tx.category.localeCompare(b.tx.category):((b.tx.date+b.tx.time).localeCompare(a.tx.date+a.tx.time))*(sort==='Newest'?1:-1))
- let income=0,spent=0
- const categories:Record<string,number>=Object.create(null),months:Record<string,number>=Object.create(null)
- for(const {tx:t,price,cost} of list){
-    const amount=Number(price),fee=Number(cost)
-    const expense=t.type==='Expense'?amount:t.type==='Refund'?-amount:fee
-    const revenue=t.type==='Income'?amount:0
-    const month=t.date.slice(0,7)
-    const cat=fee?'Fees':t.category
-    income+=revenue;spent+=expense
-    if(expense)categories[cat]=(categories[cat]||0)+expense
-    months[month]=(months[month]||0)+revenue-expense
- }
+ const {accounts,list,income,spent,categories,months,history}=report!
  function add(){
     const d=new Date()
     edit({price:'',cost:'0',tx:{id:'',date:new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10),time:d.toTimeString().slice(0,5),account:accounts[0],to:'',type:'Expense',category:book!.cats[0],note:'',tags:'',currency:'INR',original:'',rate:'1',receipt:''}})
- }
- const history:Record<string,number>={}
- if(account){
-    let current=Number(book.accounts[account])
-    for(const r of [...book.rows].sort((a,b)=>b.tx.date.localeCompare(a.tx.date))){
-        const t=r.tx,month=t.date.slice(0,7)
-        history[month]??=current
-        if(t.account===account)current-=(['Expense','Transfer'].includes(t.type)?-1:1)*Number(r.price)-Number(r.cost)
-        if(t.to===account)current-=Number(r.price)
-    }
  }
  const t=draft?.tx
  function patch(key:string,v:string){if(draft)edit({...draft,tx:{...draft.tx,[key]:v}})}
@@ -79,7 +86,7 @@ function App(){
  <button onClick={add}>＋ New entry</button></div>
  {alert}
  <section className="hero">{[['Income',income],['Expenses',spent],['Balance',income-spent]].map(([k,n])=><div key={k}>{k}<b>{money(+n)}</b></div>)}</section>
- <div className="grid"><section><div className="top"><input placeholder="Search entries" value={filter} onChange={e=>search(e.target.value)}/>
+ <div className="grid"><section><div className="top"><input aria-label="Search transactions" placeholder="Search accounts, notes, tags…" value={filter} onChange={e=>search(e.target.value)}/>
  <select value={account} onChange={e=>select(e.target.value)}><option value="">All accounts</option>{accounts.map(k=><option key={k}>{k}</option>)}</select>
  <select value={sort} onChange={e=>order(e.target.value)}>{['Newest','Oldest','Amount','Category'].map(k=><option key={k}>{k}</option>)}</select>
  {picked.length>0&&<button onClick={()=>confirm('Delete '+picked.length+' entries?')&&run(()=>change({delete:picked}))}>Delete {picked.length}</button>}</div>

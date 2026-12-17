@@ -42,7 +42,7 @@ private fun groupIcon(group:String):ImageVector=when(group){
             item(key="head"){
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(bottom=4.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                        Heading("Accounts")
+                        Text("Accounts",style=MaterialTheme.typography.headlineMedium)
                         Surface(onClick={show=!show},shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.55f)){
                             Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){Icon(if(show)Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,"Show hidden",tint=scheme.onSurface)}
                         }
@@ -52,9 +52,8 @@ private fun groupIcon(group:String):ImageVector=when(group){
             }
             b.s.accounts.filter{show||!it.hidden}.groupBy{it.group}.forEach{(group,accounts)->
                 item(key="g:$group"){SectionLabel(group)}
-                items(accounts,key={it.name}){ac->
-                    Surface({selected=ac.name},shape=RoundedCornerShape(18.dp),color=scheme.surface,
-                        border=BorderStroke(1.dp,scheme.outlineVariant.copy(alpha=.5f))){
+                itemsIndexed(accounts,key={_,ac->ac.name}){idx,ac->
+                    Surface({selected=ac.name},shape=groupShape(idx,accounts.size),color=scheme.surface){
                         Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
                             Box(Modifier.size(42.dp).background(scheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){
                                 Icon(groupIcon(ac.group),null,tint=scheme.onSecondaryContainer,modifier=Modifier.size(21.dp))
@@ -74,11 +73,11 @@ private fun groupIcon(group:String):ImageVector=when(group){
 }
 @Composable fun AccountDetail(b:Book,account:Account,balances:Map<String,Long>,back:()->Unit,form:()->Unit,edit:(Tx)->Unit){
     val selected=account.name
-    val history=remember(b.rows,selected){b.rows.filter{it.account==selected||it.to==selected}.sortedByDescending{it.date}}
+    val history=remember(b.rows,selected){b.timeline.sorted.filter{it.account==selected||it.to==selected}}
     val trend=remember(history,selected,account){
         (5 downTo 0).map{i->
             val m=YearMonth.now().minusMonths(i.toLong())
-            m.month.name.take(3) to account.opening.plus(history.filter{it.date<=m.atEndOfMonth().toString()}.sumOf{it.change(selected)})
+            m.month.name.take(3) to account.opening.plus(b.timeline.window("",m.plusMonths(1).atDay(1).toString()).sumOf{it.change(selected)})
         }
     }
     LazyColumn(contentPadding=PaddingValues(top=6.dp,bottom=110.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -125,8 +124,8 @@ private fun groupIcon(group:String):ImageVector=when(group){
         }
         Panel{
             SectionLabel("Visibility")
-            Toggle("Hide from lists",a.hidden){a=a.copy(hidden=it)}
-            Toggle("Exclude from net worth",a.exclude){a=a.copy(exclude=it)}
+            Toggle("Hide from lists",a.hidden,"Keep past entries, but hide this account when adding a new one."){a=a.copy(hidden=it)}
+            Toggle("Exclude from net worth",a.exclude,"Leave this balance out of your total assets and debts."){a=a.copy(exclude=it)}
         }
         if(a.group=="Credit card")Panel{
             SectionLabel("Card settlement")
@@ -147,36 +146,6 @@ private fun groupIcon(group:String):ImageVector=when(group){
         }){Text("Save account")}
     }
 }
-@Composable fun More(select:(String)->Unit){
-    val sections=listOf(
-        "Money" to listOf("Categories" to Icons.Rounded.Category,"Budgets" to Icons.Rounded.Savings,"Templates" to Icons.Rounded.Star,
-            "Schedules" to Icons.Rounded.Repeat,"Day notes" to Icons.Rounded.EventNote,"Currencies" to Icons.Rounded.CurrencyExchange),
-        "Data and devices" to listOf("Import & backup" to Icons.Rounded.Backup,"PC Manager" to Icons.Rounded.Computer),
-        "App" to listOf("Security" to Icons.Rounded.Lock,"Preferences" to Icons.Rounded.Tune))
-    LazyColumn(verticalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(top=10.dp,bottom=110.dp)){
-        item(key="head"){
-            Column(Modifier.padding(bottom=6.dp)){
-                Text("Paisa",style=MaterialTheme.typography.headlineMedium)
-                Hint("Personal money manager")
-            }
-        }
-        sections.forEach{(title,entries)->
-            item(key="s:$title"){SectionLabel(title)}
-            items(entries,key={it.first}){(name,icon)->
-                Surface({select(name)},shape=RoundedCornerShape(18.dp),color=scheme.surface,
-                    border=BorderStroke(1.dp,scheme.outlineVariant.copy(alpha=.5f))){
-                    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        Box(Modifier.size(42.dp).background(scheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){
-                            Icon(icon,null,tint=scheme.onSecondaryContainer,modifier=Modifier.size(21.dp))
-                        }
-                        Text(name,Modifier.weight(1f).padding(start=14.dp),style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
-                        Icon(Icons.Rounded.ChevronRight,null,tint=scheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
-}
 @Composable fun Tools(b:Book,page:String,back:()->Unit,edit:(Tx)->Unit){
     val a=app
     val s=b.s
@@ -186,8 +155,12 @@ private fun groupIcon(group:String):ImageVector=when(group){
     var date by remember{mutableStateOf(today())}
     var choice by remember{mutableStateOf("")}
     var toggle by remember{mutableStateOf(false)}
-    val request=rememberLauncherForActivityResult(RequestPermission()){}
-    Page(page,back){
+    val request=rememberLauncherForActivityResult(RequestPermission()){granted->
+        if(granted)set(s.copy(reminder=true))
+        else a.error.value="Allow notifications in phone settings to use daily reminders."
+    }
+    Page(toolTitle(page),back){
+        if(page!="Security") Hint(toolDetail(page))
         when(page){
             "Import & backup"->Files(b)
             "Preferences"->{
@@ -195,56 +168,41 @@ private fun groupIcon(group:String):ImageVector=when(group){
                     SectionLabel("Appearance")
                     Hint("Theme")
                     Choices(listOf("System","Light","Dark"),s.dark){set(s.copy(dark=it))}
-                    Hint("Accent colour")
-                    Choices(listOf("Teal","Blue","Plum","Dynamic"),s.accent){set(s.copy(accent=it))}
+                    Hint("Accent colour · Dynamic uses your wallpaper")
+                    Choices(listOf("Iris","Teal","Blue","Plum","Dynamic"),s.accent){set(s.copy(accent=it))}
                     Hint("Quick-add widget")
                     Choices(listOf("Forest","Ink","Plum","Glass"),s.widget){set(s.copy(widget=it))}
                 }
                 Panel{
                     SectionLabel("Layout")
-                    Pick("Start view",modes,s.start){set(s.copy(start=it))}
+                    Pick("Start screen",modes,s.start){set(s.copy(start=it))}
+                    Hint("Choose the day your budget resets, such as payday.")
                     Pick("Month starts on",(1..28).map{it.toString()},s.month.toString()){set(s.copy(month=it.toInt()))}
                     Pick("Week starts on",DayOfWeek.values().map{it.name},DayOfWeek.of(s.week).name){set(s.copy(week=DayOfWeek.valueOf(it).value))}
                 }
                 Panel{
                     SectionLabel("Numbers and reminders")
-                    Toggle("Show paise",s.decimals){set(s.copy(decimals=it))}
-                    Toggle("Carry balance forward",s.carry){set(s.copy(carry=it))}
-                    Toggle("Daily reminder",s.reminder){
+                    Toggle("Show paise",s.decimals,"Display ₹125.50 instead of ₹125."){set(s.copy(decimals=it))}
+                    Toggle("Carry over money",s.carry,"Include last month’s remaining money in this month’s balance."){set(s.copy(carry=it))}
+                    Toggle("Daily reminder",s.reminder,"Get a notification to review your spending."){
                         if(it&&android.os.Build.VERSION.SDK_INT>=33)request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        set(s.copy(reminder=it))
+                        else set(s.copy(reminder=it))
                     }
                 }
             }
-            "Security"->Panel{
-                var enabled by remember{mutableStateOf(a.secure())}
-                var bio by remember{mutableStateOf(a.prefs.getBoolean("bio",false))}
-                SectionLabel(if(enabled)"Change PIN" else "App lock")
-                Hint(if(enabled)"Biometric unlock is available with a PIN." else "Add a 6+ digit PIN to lock the app.")
-                if(enabled)Field("Current PIN",name,true,true){name=it}
-                Field("New PIN · 6 or more digits",value,true,true){value=it}
-                Field("Repeat PIN",choice,true,true){choice=it}
-                if(enabled)Toggle("Biometric unlock",bio){bio=it}
-                if(enabled)Hint("Leave both new PIN fields blank to remove the lock.")
-                Button(modifier=Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp),onClick={a.launch{
-                    require(!enabled||a.verify(name)){"Current PIN is incorrect"}
-                    require(value==choice&&(enabled&&value.isEmpty()||value.matches(Regex("[0-9]{6,24}")))){"Check the new PIN"}
-                    a.pin(value)
-                    a.prefs.edit().putBoolean("bio",bio&&value.isNotEmpty()).commit()
-                    withContext(Dispatchers.Main){back()}
-                }}){Text("Save security")}
-            }
+            "Security"->SecuritySettings()
             "Categories"->{
                 Panel{
                     SectionLabel("New category")
                     Field("Category",name){name=it}
                     Field("Icon or emoji",value){value=it}
-                    Pick("Parent",listOf("None")+s.cats.filter{" › " !in it.name}.map{it.name},choice.ifBlank{"None"}){choice=if(it=="None")"" else it}
+                    Hint("Choose a group only if this is a subcategory. For example, put Lunch under Food.")
+                    Pick("Group",listOf("None")+s.cats.filter{" › " !in it.name}.map{it.name},choice.ifBlank{"None"}){choice=if(it=="None")"" else it}
                     Button(modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),onClick={
                         val label=(if(choice=="")"" else "$choice › ")+name.trim()
                         if(name.isNotBlank()&&"|" !in label&&s.cats.none{it.name==label}){
                             set(s.copy(cats=s.cats+Category(label,value.ifEmpty{"•"})));name="";value=""
-                        }
+                        }else a.error.value="Use a new category name without the | character."
                     }){Text("Add category")}
                 }
                 Panel{
@@ -264,8 +222,8 @@ private fun groupIcon(group:String):ImageVector=when(group){
             "Budgets"->Panel{
                 SectionLabel("Monthly budget")
                 Pick("Category",s.cats.map{it.name},choice){choice=it}
-                Field("Budget · ₹",value,true){value=it}
-                Toggle("Only one month",toggle){toggle=it}
+                Field("Monthly spending limit · ₹",value,true){value=it}
+                Toggle("Use this limit for one month only",toggle){toggle=it}
                 if(toggle)DateField("Month",date){date=it}
                 Button(modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),onClick={
                     val n=runCatching{minor(value)}.getOrNull()
@@ -280,34 +238,35 @@ private fun groupIcon(group:String):ImageVector=when(group){
                 }}
             }
             "Day notes"->Panel{
+                LaunchedEffect(date){value=s.memos[date].orEmpty();choice=""}
                 SectionLabel("Note for a day")
                 DateField("Day",date){date=it;value=s.memos[it]?:""}
                 Field("Memo",value){value=it}
                 Choices(listOf("🟢","🔵","🟠","🟣"),choice){choice=it}
-                Button(modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),onClick={set(s.copy(memos=s.memos+(date to "$choice $value")))}){Text("Save note")}
+                Button(modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),onClick={set(s.copy(memos=if(value.isBlank())s.memos-date else s.memos+(date to "$choice $value".trim())))}){Text("Save note")}
                 s.memos.toSortedMap().forEach{(k,v)->TextButton({date=k;value=v;choice=""}){Text("$k  $v")}}
             }
             "Currencies"->Panel{
                 SectionLabel("Currency rate")
-                Field("Currency code",name){name=it.uppercase().take(3)}
-                Field("INR per unit",value,true){value=it}
+                Field("Currency code, e.g. USD",name){name=it.uppercase().take(3)}
+                Field("Rupees for 1 ${name.ifEmpty{"unit"}}",value,true){value=it}
                 Button(modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),onClick={
                     if(name.matches(Regex("[A-Z]{3}"))&&name!="INR"&&(value.toBigDecimalOrNull()?.signum()==1)){
                         set(s.copy(rates=s.rates+(name to value)));value="";name=""
-                    }
+                    }else a.error.value="Enter a three-letter currency code other than INR and a rate above zero."
                 }){Text("Save rate")}
                 s.rates.forEach{(k,v)->Text("$k · ₹$v",fontWeight=FontWeight.Medium)}
                 Hint("Rates are saved on each entry. Updating a rate preserves history.")
             }
             "Templates"->{
-                if(s.templates.isEmpty())Panel{Hint("Enable Save as a template in the entry form.")}
+                if(s.templates.isEmpty())Panel{Hint("When adding an entry, switch on “Save as a template”. You can reuse it here.")}
                 s.templates.forEach{t->
                     Entry(t,s,false,{edit(t.copy(id=uid(),date=today(),time=Tx().time))})
                     TextButton({set(s.copy(templates=s.templates-t))}){Text("Remove template")}
                 }
             }
             "Schedules"->{
-                if(s.rules.isEmpty())Panel{Hint("Choose a schedule when adding an entry.")}
+                if(s.rules.isEmpty())Panel{Hint("For rent, salary or subscriptions, choose a repeat schedule when you add an entry.")}
                 s.rules.forEach{r->Panel{
                     Text(r.item.note.ifEmpty{r.item.category}+" · "+money(r.item.amount),fontWeight=FontWeight.SemiBold)
                     Hint(r.interval+" · Next "+r.date(r.next))

@@ -25,8 +25,41 @@ data class Settings(
     val templates:List<Tx> = emptyList(),val memos:Map<String,String> = emptyMap(),
     val rates:Map<String,String> = mapOf("INR" to "1"),val seen:Set<String> = emptySet(),
     val month:Int=1,val week:Int=1,val carry:Boolean=false,val dark:String="System",
-    val start:String="Daily",val widget:String="Forest",val accent:String="Teal",val reminder:Boolean=false,val decimals:Boolean=true)
-data class Book(val s:Settings=Settings(),val rows:List<Tx> = emptyList())
+    val start:String="Daily",val widget:String="Forest",val accent:String="Iris",val reminder:Boolean=false,val decimals:Boolean=true)
+data class Book(val s:Settings=Settings(),val rows:List<Tx> = emptyList()){
+    // Derived once per immutable snapshot. Exclude the index from portable backups.
+    @Transient @Volatile private var cached:Timeline?=null
+    val timeline:Timeline get()=cached ?: synchronized(this){
+        cached ?: Timeline(rows).also{cached=it}
+    }
+    fun prepare(previous:Book){
+        if(previous.rows===rows)cached=previous.timeline
+        else timeline
+    }
+}
+
+class Timeline(rows:List<Tx>){
+    val sorted=rows.sortedWith(compareByDescending<Tx>{it.date}.thenByDescending{it.time})
+    private val cumulative=LongArray(sorted.size+1)
+    init {
+        for(i in sorted.indices.reversed()){
+            val t=sorted[i]
+            cumulative[i]=cumulative[i+1]+t.income()-t.spent()
+        }
+    }
+    private fun before(date:String):Int {
+        var start=0
+        var end=sorted.size
+        while(start<end){
+            val mid=(start+end) ushr 1
+            if(sorted[mid].date>=date)start=mid+1 else end=mid
+        }
+        return start
+    }
+    fun window(start:String,end:String):List<Tx> =
+        if(start>=end)emptyList() else sorted.subList(before(end),before(start))
+    fun carry(start:String)=cumulative[before(start)]
+}
 
 // Fast Indian-grouped currency text. No NumberFormat allocation on the hot path.
 fun money(n:Long,decimals:Boolean=true):String {
@@ -137,6 +170,10 @@ private fun Settings.checkBase(){
 private fun Settings.checkExtras(names:Set<String>){
     templates.forEach{it.checkFields(this,names)}
     rules.forEach{it.item.checkFields(this,names);require(it.next>=0&&it.count>=0&&(!it.split||it.count>=2))}
+}
+fun Settings.validateSettings(){
+    checkBase()
+    checkExtras(accounts.mapTo(HashSet(accounts.size)){it.name})
 }
 fun Book.validate(){
     s.checkBase()
