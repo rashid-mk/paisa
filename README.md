@@ -47,7 +47,7 @@ To restore on a clean phone, install Paisa, enter the original passphrase, choos
 
 ## PC Manager
 
-Use a trusted private IPv4 Wi-Fi network. Open More → Connect a computer and start a session. Visit the displayed HTTPS URL on your computer. Verify the self-signed certificate SHA-256 fingerprint against the phone before trusting it. If it differs or you cannot verify it, stop. Enter the single-use code. There are five pairing attempts. Keep the page open on your phone. Sessions end after 15 minutes, leaving the screen or network, or stopping manually. Reloading the browser requires a new session. Reload inside the editor to refresh records. After stopping, close the browser tab to clear the displayed data.
+Use a trusted private IPv4 Wi-Fi network. Open More → Connect a computer and start a session. Visit the displayed HTTPS URL on your computer. If the browser shows a privacy warning for the self-signed certificate, open Advanced and choose Proceed after you verify the SHA-256 fingerprint against the phone. Stop if it differs or you cannot verify it. Enter the single-use code. There are five pairing attempts. Keep the PC Manager screen open. Paisa keeps the phone screen on while a session is active, and the session stays open when you switch apps. Sessions end after 15 minutes, when you leave PC Manager, or when you stop manually. Reloading the browser requires a new session. Reload inside the editor to refresh records. After stopping, close the browser tab to clear the displayed data.
 
 ## Build and tests
 
@@ -60,4 +60,4 @@ Use JDK 17 and Android SDK Platform 37. Set JAVA_HOME and ANDROID_HOME or config
 
 The compiled PC assets are checked into the Android project. Rebuild them after changing TypeScript. The release configuration reads a local PKCS12 keystore at `.signing/paisa.p12`, alias paisa, and the password from `.signing/pass`. Both files are ignored by Git. Back up this directory privately and separately from the source before moving the workspace. Losing it prevents in-place updates. With no key the release build is unsigned. Never publish the key or password.
 
-See [implementation notes and acceptance checks](CHECKLIST.md) and the [Room schema](app/schemas/dev.paisa.Vault/1.json).
+See the [change log](CHANGELOG.md), [implementation notes and acceptance checks](CHECKLIST.md) and the [Room schema](app/schemas/dev.paisa.Vault/1.json).
