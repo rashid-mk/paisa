@@ -21,6 +21,7 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.*
 import androidx.activity.ComponentActivity
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
 
 class MainActivity:ComponentActivity(){
     private val data get()=application as Paisa
@@ -41,6 +42,11 @@ class MainActivity:ComponentActivity(){
             val err by data.error.collectAsState()
             val s=b?.s?:Settings()
             val dark=when(s.dark){"Dark"->true;"Light"->false;else->isSystemInDarkTheme()}
+            SideEffect {
+                val bars=WindowCompat.getInsetsController(window,window.decorView)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+            }
             PaisaTheme(dark,s.accent){
                 Surface(Modifier.fillMaxSize(),color=scheme.background){
                     if(b!=null) Dashboard(b!!,quick){quick=null}
@@ -75,7 +81,7 @@ class MainActivity:ComponentActivity(){
         else->{
             BackHandler(tab!=0){tab=0}
             Scaffold(containerColor=scheme.background,bottomBar={
-                NavigationBar(containerColor=scheme.surface,tonalElevation=0.dp){
+                NavigationBar(containerColor=if(scheme.background==Color.Black) Color.Black else scheme.surface,tonalElevation=0.dp){
                     tabs.forEachIndexed{i,t->NavigationBarItem(selected=tab==i,onClick={tab=i},
                         icon={Icon(icons[i],t)},label={Text(t,fontSize=12.sp,maxLines=1,fontWeight=if(tab==i)FontWeight.Bold else FontWeight.Medium)},
                         colors=NavigationBarItemDefaults.colors(

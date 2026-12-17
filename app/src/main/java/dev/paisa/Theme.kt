@@ -60,9 +60,9 @@ private fun darkScheme(primary: Color, container: Color, onContainer: Color) = d
     secondaryContainer=Color(0xff354b45), onSecondaryContainer=Color(0xffd0e8df),
     tertiary=Color(0xffa5ccdf), onTertiary=Color(0xff053544),
     tertiaryContainer=Color(0xff254c5c), onTertiaryContainer=Color(0xffc2e8fb),
-    background=Color(0xff0e1513), onBackground=Color(0xffdfe5e1),
-    surface=Color(0xff141c19), onSurface=Color(0xffdfe5e1),
-    surfaceVariant=Color(0xff414945), onSurfaceVariant=Color(0xffc0c9c3),
+    onBackground=Color(0xffdfe5e1),
+    onSurface=Color(0xffdfe5e1),
+    onSurfaceVariant=Color(0xffc0c9c3),
     outline=Color(0xff8a938e), outlineVariant=Color(0xff414945),
     error=Color(0xfff2b8b5), onError=Color(0xff601410),
     errorContainer=Color(0xff8c1d18), onErrorContainer=Color(0xfff9dedc),
@@ -84,17 +84,25 @@ private val paisaShapes = Shapes(
     large=RoundedCornerShape(24.dp), extraLarge=RoundedCornerShape(32.dp)
 )
 
+// Apply after accent selection so wallpaper colours also get a true black canvas.
+internal fun ColorScheme.amoled() = copy(
+    background=Color.Black, surfaceDim=Color.Black, surfaceContainerLowest=Color.Black,
+    surface=Color(0xff101010), surfaceContainerLow=Color(0xff101010),
+    surfaceContainer=Color(0xff181818), surfaceContainerHigh=Color(0xff202020),
+    surfaceContainerHighest=Color(0xff292929), surfaceBright=Color(0xff333333),
+    surfaceVariant=Color(0xff252525), outlineVariant=Color(0xff484848)
+)
+
 @Composable fun PaisaTheme(dark:Boolean, accent:String, content:@Composable ()->Unit){
     val ctx=LocalContext.current
     val colors=remember(dark,accent){
         val dynamic=accent=="Dynamic"&&Build.VERSION.SDK_INT>=31
-        if(dynamic){
+        val base=if(dynamic){
             if(dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         }else when(accent){
             "Iris"->if(dark)darkColorScheme(
                 primary=Color(0xffcac0ff),onPrimary=Color(0xff2f205e),primaryContainer=Color(0xff493883),onPrimaryContainer=Color(0xffebe6ff),
                 secondaryContainer=Color(0xff3c3852),onSecondaryContainer=Color(0xffeae5fe),tertiaryContainer=Color(0xff354e45),onTertiaryContainer=Color(0xffb5f6d9),
-                background=Color(0xff121118),surface=Color(0xff201f29),surfaceVariant=Color(0xff393743),
                 onSurface=Color(0xfff5f1ff),onSurfaceVariant=Color(0xffcac6d6))
             else lightColorScheme(
                 primary=Color(0xff5642b5),onPrimary=Color.White,primaryContainer=Color(0xffe4ddff),onPrimaryContainer=Color(0xff2c195f),
@@ -105,6 +113,7 @@ private val paisaShapes = Shapes(
             "Plum"->if(dark) darkScheme(Color(0xfff2b3e4),Color(0xff6a2b60),Color(0xfffcd7f1)) else lightScheme(Color(0xff85427a),Color(0xfffcd7f1),Color(0xff380038))
             else->if(dark) darkScheme(Color(0xff7fd9bc),Color(0xff005142),Color(0xffbff2e2)) else lightScheme(Color(0xff006b57),Color(0xffc2f3e3),Color(0xff002019))
         }
+        if(dark) base.amoled() else base
     }
     MaterialTheme(colorScheme=colors, typography=paisaType, shapes=paisaShapes, content=content)
 }

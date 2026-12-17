@@ -166,7 +166,7 @@ private fun groupIcon(group:String):ImageVector=when(group){
             "Preferences"->{
                 Panel{
                     SectionLabel("Appearance")
-                    Hint("Theme")
+                    Hint("Theme · Dark uses pure black for AMOLED screens")
                     Choices(listOf("System","Light","Dark"),s.dark){set(s.copy(dark=it))}
                     Hint("Accent colour · Dynamic uses your wallpaper")
                     Choices(listOf("Iris","Teal","Blue","Plum","Dynamic"),s.accent){set(s.copy(accent=it))}

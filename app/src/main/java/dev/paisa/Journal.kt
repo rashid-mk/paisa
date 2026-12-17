@@ -191,7 +191,6 @@ fun compactMoney(paise:Long):String {
     val from=when(mode){"Year","Monthly"->m.withMonth(1).atDay(s.month);"Custom"->LocalDate.parse(start);"Week"->LocalDate.parse(start).with(TemporalAdjusters.previousOrSame(DayOfWeek.of(s.week)));else->first}
     val until=when(mode){"Year","Monthly"->from.plusYears(1);"Custom"->LocalDate.parse(end).plusDays(1);"Week"->from.plusWeeks(1);else->first.plusMonths(1)}
     val index=b.timeline
-    val all=index.sorted
     val lo=from.toString();val hi=until.toString()
     val filters=remember(acc,kind,q){JournalFilter(acc,kind,q)}
     val periodRows=remember(index,lo,hi,filters,day){
@@ -232,9 +231,6 @@ fun compactMoney(paise:Long):String {
     val calendarTotals=remember(list,mode){
         if(mode=="Calendar")list.groupBy{it.date}.mapValues{it.value.sumOf{t->t.spent()}} else emptyMap()
     }
-    val income=remember(list){list.sumOf{it.income()}}
-    val spent=remember(list){list.sumOf{it.spent()}}
-    val carry=remember(s.carry,stats,all,lo){if(s.carry&&!stats)index.carry(lo) else 0L}
     fun shift(n:Long){
         when(mode){"Week"->start=LocalDate.parse(start).plusWeeks(n).toString();"Year","Monthly"->m=m.plusYears(n);else->m=m.plusMonths(n)}
     }
@@ -279,7 +275,12 @@ fun compactMoney(paise:Long):String {
                         TextButton({q="";cat="All categories";kind="All types";acc="All accounts";day="";filter=false}){Text("Clear filters")}
                     }
                     if(cat!="All categories"||day!=""||q!=""||acc!="All accounts"||kind!="All types") TextButton({cat="All categories";day="";acc="All accounts";kind="All types";q=""}){Text("Clear · "+listOf(cat,day,q,acc,kind).filter{it.isNotEmpty()&&!it.startsWith("All ")}.joinToString())}
-                    Summary(listOf("Income","Expenses",if(carry!=0L)"Balance with carry-over" else "Balance"),listOf(income,spent,income-spent+carry),s.decimals)
+                    if(!stats){
+                        val income=remember(list){list.sumOf{it.income()}}
+                        val spent=remember(list){list.sumOf{it.spent()}}
+                        val carry=remember(s.carry,index,lo){if(s.carry)index.carry(lo) else 0L}
+                        Summary(listOf("Income","Expenses",if(carry!=0L)"Balance with carry-over" else "Balance"),listOf(income,spent,income-spent+carry),s.decimals)
+                    }
                     Choices(if(stats)listOf("Month","Week","Year","Custom") else modes+"Custom",mode){mode=it}
                     if(mode=="Custom"){DateField("From",start){start=it};DateField("Through",end){end=it}}
                     if(stats)Panel{
