@@ -28,10 +28,10 @@ fun SupportPaisa() {
         Seal(Icons.Rounded.Favorite, 48)
         Text("Help keep Paisa free", style = MaterialTheme.typography.titleLarge)
         Text("If Paisa makes tracking your money easier, you can help fund its development. Every feature stays free for everyone.")
-        Button({ open("$project/blob/main/SUPPORT.md") }, Modifier.fillMaxWidth()) {
-            Text("View donation options")
+        Button({ open("https://ko-fi.com/rashid_m") }, Modifier.fillMaxWidth()) {
+            Text("Donate on Ko-fi")
         }
-        Hint("Opens GitHub. Paisa sends no balances or transaction details. Always check the recipient before paying.")
+        Hint("Opens ko-fi.com/rashid_m outside Paisa. No balances or transactions are shared.")
     }
     Panel {
         Text("Contribute in other ways", style = MaterialTheme.typography.titleMedium)

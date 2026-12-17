@@ -1,4 +1,4 @@
-• Support development from More → Support Paisa. Every feature remains free.
+• Support development on Ko-fi from More → Support Paisa. Every feature remains free.
 • Use pure black backgrounds in dark mode.
 • See category colours and monthly totals together in Insights, with more space for the charts.
 • Build the local PC editor directly from source.

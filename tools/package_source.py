@@ -4,7 +4,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
 files = [
-    ".gitignore", "gradle.properties", "settings.gradle", "gradlew", "gradlew.bat",
+    ".github/FUNDING.yml", ".gitignore", "gradle.properties", "settings.gradle", "gradlew", "gradlew.bat",
     "app/build.gradle", "README.md", "CHECKLIST.md", "LICENSE", "PRIVACY.md", "SUPPORT.md", "CHANGELOG.md", "tools/export_icon.py", "pc/app.tsx", "pc/test.cjs",
     "pc/package.json", "pc/package-lock.json", "tools/check_schema.py", "tools/package_source.py"
 ]

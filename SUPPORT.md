@@ -4,7 +4,7 @@ Paisa is free and open source. Contributions are voluntary. No donation unlocks 
 
 ## Donations
 
-A public payment destination has not yet been confirmed. Please do not send money to addresses posted in issues, comments or private messages.
+[Support Paisa on Ko-fi](https://ko-fi.com/rashid_m). Check that the page belongs to **rashid_m** before donating. Please do not send money to addresses posted in issues, comments or private messages.
 
 ## Other ways to help
 

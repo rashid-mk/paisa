@@ -10,7 +10,7 @@ A private, offline Android expense tracker with a local Wi-Fi PC editor. No logi
 
 ## Support Paisa
 
-The default Android build is free and open source. All features are available without payment. Use **More → Support Paisa** for [donations and feedback](SUPPORT.md). External links open outside the app. See the [privacy policy](PRIVACY.md).
+The default Android build is free and open source. All features are available without payment. [Donate on Ko-fi](https://ko-fi.com/rashid_m) or open **More → Support Paisa → Donate on Ko-fi**. You can also [help without donating](SUPPORT.md). External links open outside the app. See the [privacy policy](PRIVACY.md).
 
 The [F-Droid submission files](packaging/fdroid/) are in preparation. The project is not yet listed. If switching between differently signed builds, export and verify an encrypted backup first. Android blocks in-place updates signed by another key. Uninstalling erases local data.
 

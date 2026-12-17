@@ -1,8 +1,8 @@
 # Change log
 
-## 0.4.0 — Community release (version code 8, in preparation)
+## 0.4.0 — Community release (version code 8)
 
-- Added Support Paisa in More, with voluntary support, a public issue tracker, source code and privacy information.
+- Added Support Paisa in More, with optional Ko-fi donations, a public issue tracker, source code and privacy information.
 - Build the browser editor from pinned sources and include F-Droid listing metadata.
 
 ## 0.3.2
