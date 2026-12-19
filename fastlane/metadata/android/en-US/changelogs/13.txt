@@ -1,0 +1,3 @@
+• Insights now opens with an animated pie chart, category totals and a six-month trend.
+• Tap a slice or category to see just its transactions and trend. Tap Clear category to see the full chart again.
+• Budgets are still available under Activity → Total.

@@ -1,6 +1,9 @@
 package dev.paisa
 import android.content.*
 import androidx.activity.compose.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -18,9 +21,7 @@ import androidx.compose.ui.unit.*
 import java.time.*
 import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.*
 import java.time.temporal.TemporalAdjusters
 
@@ -111,39 +112,6 @@ import java.time.temporal.TemporalAdjusters
         }
     }
 }
-val palette=listOf(Color(0xff4081de),Color(0xfff392b6),Color(0xff54bb9f),Color(0xffedb347),Color(0xff9875dd),rose,Color(0xff4fb286),Color(0xffb06ab3))
-@Composable fun Pie(values:List<Slice>,select:(String)->Unit){
-    val total=remember(values){values.sumOf{it.amount}}
-    if(total<=0){Hint("No positive totals for this period");return}
-    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
-        Canvas(Modifier.size(190.dp).padding(16.dp).pointerInput(values){
-            detectTapGestures{p->
-                val angle=(atan2(p.y-size.height/2,p.x-size.width/2)*180/PI+450)%360
-                var end=0.0
-                values.firstOrNull{end+=it.amount*360.0/total;angle<end}?.let{select(it.name)}
-            }
-        }){
-            var start=-90f
-            values.forEach{v->
-                val arc=v.amount*360f/total
-                drawArc(palette[v.colorIndex%palette.size],start,max(.1f,arc-1),false,style=Stroke(25.dp.toPx()))
-                start+=arc
-            }
-        }
-        Column(horizontalAlignment=Alignment.CenterHorizontally){
-            Text("Total",style=MaterialTheme.typography.labelSmall,color=scheme.onSurfaceVariant)
-            Text(money(total,false),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
-        }
-    }
-    values.forEach{v->
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable{select(v.name)}.padding(vertical=7.dp,horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-            Box(Modifier.size(10.dp).background(palette[v.colorIndex%palette.size],CircleShape))
-            Text(v.name,Modifier.weight(1f).padding(start=10.dp),maxLines=1,style=MaterialTheme.typography.bodyMedium)
-            Hint("${(v.amount*100.0/total).roundToInt()}%    ")
-            Text(money(v.amount),fontWeight=FontWeight.Medium)
-        }
-    }
-}
 fun compactMoney(paise:Long):String {
     val v=abs(paise)/100.0
     val s=when{v>=10000000->String.format(java.util.Locale.US,"%.2f Cr",v/10000000);v>=100000->String.format(java.util.Locale.US,"%.2f L",v/100000);v>=1000->String.format(java.util.Locale.US,"%.1f K",v/1000);else->String.format(java.util.Locale.US,"%.0f",v)}
@@ -198,7 +166,7 @@ fun compactMoney(paise:Long):String {
     var start by remember{mutableStateOf(today())}
     var end by remember{mutableStateOf(today())}
     var day by remember(m,mode){mutableStateOf("")}
-    var selection by remember{mutableStateOf(setOf<String>())}
+    var selection by remember(if(stats)cat else null,chart){mutableStateOf(setOf<String>())}
     var confirm by remember{mutableStateOf(false)}
     val first=m.atDay(s.month)
     val from=when(mode){"Year","Monthly"->m.withMonth(1).atDay(s.month);"Custom"->LocalDate.parse(start);"Week"->LocalDate.parse(start).with(TemporalAdjusters.previousOrSame(DayOfWeek.of(s.week)));else->first}
@@ -212,13 +180,17 @@ fun compactMoney(paise:Long):String {
         else range.filter{(day.isEmpty()||day==it.date) && filters.matches(it)}
     }
     val selected=cat.takeUnless{it=="All categories"}
-    val list=remember(periodRows,selected){
-        if(selected==null)periodRows else periodRows.filter{it.chartCategory()==selected}
+    val list=remember(periodRows,selected,stats,chart){
+        when {
+            stats -> periodRows.insightTransactions(selected,chart=="Income")
+            selected==null -> periodRows
+            else -> periodRows.filter{it.chartCategory()==selected}
+        }
     }
-    val budgetRows=remember(index,mode,stats,m,s.month){
+    val budgetRows=remember(index,mode,m,s.month){
         val min=first.toString()
         val max=first.plusMonths(1).toString()
-        if(stats||mode=="Total")index.window(min,max) else emptyList()
+        if(mode=="Total")index.window(min,max) else emptyList()
     }
     val trendEnd=when(mode){
         "Week","Custom"->period(until.minusDays(1),s.month)
@@ -239,6 +211,11 @@ fun compactMoney(paise:Long):String {
     }
     val pieParts=remember(slices,selected){
         if(selected==null)slices else slices.filter{it.name==selected}
+    }
+    // Keep the animation outside the scrolling item so scrolling back never restarts it.
+    val reveal=if(stats)remember(pieParts){Animatable(0f)} else null
+    LaunchedEffect(reveal){
+        reveal?.animateTo(1f,tween(780,easing=FastOutSlowInEasing))
     }
     val categoryColor=if(selected!=null)palette[(pieParts.firstOrNull()?.colorIndex?:0)%palette.size] else null
     val calendarTotals=remember(list,mode){
@@ -287,7 +264,7 @@ fun compactMoney(paise:Long):String {
                         Pick("Type",listOf("All types")+types,kind){kind=it}
                         TextButton({q="";cat="All categories";kind="All types";acc="All accounts";day="";filter=false}){Text("Clear filters")}
                     }
-                    if(cat!="All categories"||day!=""||q!=""||acc!="All accounts"||kind!="All types") TextButton({cat="All categories";day="";acc="All accounts";kind="All types";q=""}){Text("Clear · "+listOf(cat,day,q,acc,kind).filter{it.isNotEmpty()&&!it.startsWith("All ")}.joinToString())}
+                    if((!stats && selected!=null)||day!=""||q!=""||acc!="All accounts"||kind!="All types") TextButton({cat="All categories";day="";acc="All accounts";kind="All types";q=""}){Text("Clear · "+listOf(cat,day,q,acc,kind).filter{it.isNotEmpty()&&!it.startsWith("All ")}.joinToString())}
                     if(!stats){
                         val income=remember(list){list.sumOf{it.income()}}
                         val spent=remember(list){list.sumOf{it.spent()}}
@@ -296,9 +273,9 @@ fun compactMoney(paise:Long):String {
                     }
                     Choices(if(stats)listOf("Month","Week","Year","Custom") else modes+"Custom",mode){mode=it}
                     if(mode=="Custom"){DateField("From",start){start=it};DateField("Through",end){end=it}}
-                    if(stats)Panel{
+                    if(reveal!=null)Panel{
                         Choices(listOf("Spending","Income"),chart){chart=it;cat="All categories"}
-                        Pie(pieParts){cat=it}
+                        Pie(pieParts,s.cats,reveal.asState()){cat=it}
                     }
                     if(stats)TintCard(Tone.Sky){
                         Text("Six-month trend · ₹",style=MaterialTheme.typography.titleMedium)
@@ -311,7 +288,7 @@ fun compactMoney(paise:Long):String {
                         }
                         Trend(trend,barColor=categoryColor){m=trendEnd.minusMonths(5L-it);mode="Month"}
                     }
-                    if(mode=="Total"||stats&&mode=="Month")Panel{Heading("Budgets");Budgets(s,m,budgetRows)}
+                    if(mode=="Total")Panel{Heading("Budgets");Budgets(s,m,budgetRows)}
                     if(mode=="Calendar")TintCard(Tone.Sky){
                         val offset=(first.dayOfWeek.value-s.week+7)%7
                         Row{repeat(7){Text(DayOfWeek.of((s.week-1+it)%7+1).name.take(2),Modifier.weight(1f),fontSize=12.sp,color=scheme.onSurfaceVariant,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}}
@@ -331,7 +308,7 @@ fun compactMoney(paise:Long):String {
                             }
                         }}
                     }
-                    if(list.isEmpty())Column(Modifier.fillMaxWidth().clip(round).background(scheme.surface).padding(vertical=28.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                    if(list.isEmpty() && (!stats || selected!=null))Column(Modifier.fillMaxWidth().clip(round).background(scheme.surface).padding(vertical=28.dp),horizontalAlignment=Alignment.CenterHorizontally){
                         PaisaMark(68)
                         Spacer(Modifier.height(12.dp))
                         Text(if(stats)"No data for this period" else "No transactions yet",fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
@@ -345,7 +322,7 @@ fun compactMoney(paise:Long):String {
                         Text(if(label==today())"Today" else if(label==LocalDate.now().minusDays(1).toString())"Yesterday" else label,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                         Hint(money(net))
                     }
-                    s.memos[label]?.let{Text(it,color=scheme.primary,fontWeight=FontWeight.Medium)}
+                    if(!stats)s.memos[label]?.let{Text(it,color=scheme.primary,fontWeight=FontWeight.Medium)}
                 }
                 items(rows,key={it.id},contentType={"entry"}){t->Entry(t,s,t.id in selection,{if(selection.isEmpty())edit(t)else toggle(t)},{toggle(t)})}
             }

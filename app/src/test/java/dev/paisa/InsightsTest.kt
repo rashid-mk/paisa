@@ -19,6 +19,15 @@ class InsightsTest {
     )
     private val timeline=Timeline(rows)
 
+    @Test fun detailsOnlyShowContributorsToTheSelectedSlice(){
+        val month=timeline.window("2026-12-01","2027-01-01")
+        assertEquals(emptyList<Tx>(),month.insightTransactions(null,false))
+        assertEquals(listOf("Refund","Expense"),month.insightTransactions("Food",false).map{it.type})
+        assertEquals(listOf("Income"),month.insightTransactions("Food",true).map{it.type})
+        assertEquals(1200L,month.insightTransactions("Fees",false).single().fee)
+        assertEquals(emptyList<Tx>(),month.insightTransactions(null,true))
+    }
+
     @Test fun switchingCategoriesAndClearing(){
         fun trend(category:String?)=timeline.sixMonthTrend(end,1,false,category,JournalFilter()).map{it.second}
         assertEquals(listOf(800L,0L,0L,0L,0L,86000L),trend("Food"))

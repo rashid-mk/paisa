@@ -1,5 +1,13 @@
 # Change log
 
+## 0.5.4 — A clearer look at spending
+
+19 December 2026
+
+- Insights now opens with an animated pie chart, category totals and a six-month trend.
+- Tap a slice or category to see just its transactions and trend. Tap **Clear category** to see the full chart again.
+- Budgets are still available under **Activity → Total**.
+
 ## 0.5.2 — Fresh pastel look
 
 Release date: 19 December 2026.

@@ -260,6 +260,13 @@ data class JournalFilter(
 
 fun Tx.chartCategory()=if(fee>0)"Fees" else category
 
+fun List<Tx>.insightTransactions(category:String?,income:Boolean):List<Tx> {
+    if(category==null)return emptyList()
+    return filter { t ->
+        t.chartCategory()==category && (if(income)t.income() else t.spent())!=0L
+    }
+}
+
 // Assign palette positions before narrowing the pie to one category.
 data class Slice(val name:String,val amount:Long,val colorIndex:Int)
 
