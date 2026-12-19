@@ -6,10 +6,12 @@ gi.require_version('GdkPixbuf', '2.0')
 from gi.repository import GdkPixbuf
 
 root = Path(__file__).resolve().parents[1]
-vector = ET.parse(root / 'app/src/main/res/drawable/logo.xml').getroot()
+vector = ET.parse(root / 'app/src/main/res/drawable/wallet_front.xml').getroot()
 ns = '{http://schemas.android.com/apk/res/android}'
 svg = ET.Element('svg', xmlns='http://www.w3.org/2000/svg', width='512', height='512',
-                 viewBox=f"0 0 {vector.attrib[ns+'viewportWidth']} {vector.attrib[ns+'viewportHeight']}")
+                 viewBox="18 18 72 72")
+colour = ET.parse(root / 'app/src/main/res/values/colors.xml').find("color[@name='launcher_lime']").text
+ET.SubElement(svg, 'rect', x='18', y='18', width='72', height='72', fill=colour)
 for path in vector:
     assert path.tag == 'path'
     ET.SubElement(svg, 'path', d=path.attrib[ns+'pathData'], fill=path.attrib[ns+'fillColor'])

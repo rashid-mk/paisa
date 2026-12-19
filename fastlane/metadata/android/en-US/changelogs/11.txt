@@ -1,0 +1,4 @@
+• New Pastel design system with paired Lime, Sky, Rose, Mint and Sun tonal cards for light and pure-black AMOLED dark modes.
+• Floating pill bottom navigation dock and detached circular + button.
+• New adaptive and monochrome wallet launcher icon, plus a Pastel quick-add widget.
+• Updated Activity, Insights, Accounts, Editor, More, App lock, PC Manager and Support screens, plus matching PC editor styles.

@@ -91,7 +91,7 @@ import androidx.compose.ui.graphics.asImageBitmap
             if(message.isNotBlank())Text(message,color=scheme.error)
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 FilledTonalButton({save(true)},Modifier.weight(1f).heightIn(min=56.dp),enabled=!busy){Text("Save & next")}
-                Button({save(false)},Modifier.weight(1.2f).heightIn(min=56.dp),enabled=!busy){
+                Button({save(false)},Modifier.weight(1.2f).heightIn(min=56.dp),enabled=!busy,colors=ButtonDefaults.buttonColors(containerColor=actionFill,contentColor=actionText)){
                     Icon(Icons.Rounded.Check,null);Spacer(Modifier.width(6.dp));Text(if(busy)"Saving…" else "Save")
                 }
             }
@@ -103,26 +103,31 @@ import androidx.compose.ui.graphics.asImageBitmap
                 b.s.templates.forEach{p->AssistChip({open(p.copy(id=uid(),date=today(),time=Tx().time))},{Text("★ "+p.note.ifBlank{p.category}+"  "+money(p.amount))},shape=CircleShape)}
             }
         }
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.primaryContainer).padding(horizontal=20.dp,vertical=12.dp)){
+        val tone=when(t.type){
+            "Expense" -> Tone.Rose
+            "Income","Refund" -> Tone.Lime
+            else -> Tone.Sky
+        }
+        Box(Modifier.fillMaxWidth().clip(round).background(tone.fill).padding(horizontal=20.dp,vertical=12.dp)){
             Column{
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Text(t.currency,color=scheme.onPrimaryContainer,style=MaterialTheme.typography.labelLarge)
+                    Text(t.currency,color=tone.text,style=MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.weight(1f))
-                    Text(t.type,color=scheme.onPrimaryContainer.copy(alpha=.7f),style=MaterialTheme.typography.labelMedium)
+                    Text(t.type,color=tone.text.copy(alpha=.7f),style=MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.height(2.dp))
-                Text(amount.ifEmpty{"0"},fontSize=38.sp,fontWeight=FontWeight.Bold,color=scheme.onPrimaryContainer,maxLines=1,letterSpacing=(-0.8).sp)
-                Text(runCatching{money(minor(amount,t.rate))}.getOrDefault(" "),color=scheme.onPrimaryContainer,fontWeight=FontWeight.Medium)
+                Text(amount.ifEmpty{"0"},fontSize=38.sp,fontWeight=FontWeight.Bold,color=tone.text,maxLines=1,letterSpacing=(-0.8).sp)
+                Text(runCatching{money(minor(amount,t.rate))}.getOrDefault(" "),color=tone.text,fontWeight=FontWeight.Medium)
             }
         }
         for(row in listOf("789÷","456×","123-",".0⌫+")){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 row.forEach{c->
                     val op=c in "+-×÷"
-                    Surface({amount=if(c=='⌫')amount.dropLast(1)else (amount+c).take(80)},Modifier.weight(1f).height(48.dp),shape=if(op)CircleShape else RoundedCornerShape(14.dp),
-                        color=if(op)scheme.primaryContainer else if(c=='⌫')scheme.surfaceVariant else scheme.surface,
+                    Surface({amount=if(c=='⌫')amount.dropLast(1)else (amount+c).take(80)},Modifier.weight(1f).height(48.dp),shape=CircleShape,
+                        color=if(op)Tone.Sky.fill else if(c=='⌫')Tone.Rose.fill else scheme.surface,
 
-                        contentColor=if(op)scheme.onPrimaryContainer else scheme.onSurface){
+                        contentColor=if(op)Tone.Sky.text else if(c=='⌫')Tone.Rose.text else scheme.onSurface){
                         Box(contentAlignment=Alignment.Center){Text(c.toString(),fontSize=21.sp,fontWeight=FontWeight.Medium)}
                     }
                 }

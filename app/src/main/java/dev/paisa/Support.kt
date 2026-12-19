@@ -24,7 +24,7 @@ fun SupportPaisa() {
             Toast.makeText(context, "No browser available. Visit github.com/rashid-mk/paisa", Toast.LENGTH_LONG).show()
         }
     }
-    Panel {
+    TintCard(Tone.Lime) {
         Seal(Icons.Rounded.Favorite, 48)
         Text("Help keep Paisa free", style = MaterialTheme.typography.titleLarge)
         Text("If Paisa makes tracking your money easier, you can help fund its development. Every feature stays free for everyone.")

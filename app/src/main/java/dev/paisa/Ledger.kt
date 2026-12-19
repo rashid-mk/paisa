@@ -25,7 +25,7 @@ data class Settings(
     val templates:List<Tx> = emptyList(),val memos:Map<String,String> = emptyMap(),
     val rates:Map<String,String> = mapOf("INR" to "1"),val seen:Set<String> = emptySet(),
     val month:Int=1,val week:Int=1,val carry:Boolean=false,val dark:String="System",
-    val start:String="Daily",val widget:String="Forest",val accent:String="Iris",val reminder:Boolean=false,val decimals:Boolean=true)
+    val start:String="Daily",val widget:String="Pastel",val accent:String="Pastel",val reminder:Boolean=false,val decimals:Boolean=true)
 data class Book(val s:Settings=Settings(),val rows:List<Tx> = emptyList()){
     // Derived once per immutable snapshot. Exclude the index from portable backups.
     @Transient @Volatile private var cached:Timeline?=null

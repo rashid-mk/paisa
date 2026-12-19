@@ -1,10 +1,11 @@
-Paisa keeps your personal ledger on your Android device. Record expenses, income, refunds and transfers in Indian rupees, or enter foreign amounts with your own exchange rates. No account, ads or subscription required.
+Paisa is a private, offline-first expense tracker for Android. Record expenses, income, refunds and transfers in Indian rupees—or foreign currencies with custom rates—with no account, ads, tracking or subscription.
 
-• Save frequent entries as templates and add purchases from a home screen widget.
-• See spending by category, compare six months and set monthly limits.
-• Track accounts, card payments, recurring bills and instalments.
-• Protect the app with a PIN or your device’s authentication.
-• Create password-protected backups, attach receipts and export spreadsheets.
-• Pair a computer over local Wi-Fi for a temporary browser editing session.
+• Fast entry: Use a built-in calculator pad, save frequent entries as templates and add transactions from the home screen widget.
+• Clear insights: Track spending by category, compare six-month trends, browse by calendar and set monthly budgets.
+• Complete ledger: Manage cash, bank accounts, credit cards, loans, investments, recurring bills and receipts.
+• Pastel & AMOLED design: Switch between crisp light mode, pure-black dark mode, multiple accents and Android 12+ dynamic colour.
+• Private by default: Lock the app with biometrics or a PIN, and protect portable .paisa backups with a passphrase.
+• Import & export: Bring data from Money Manager (SQLite, ZIP, Excel, CSV) and export spreadsheets anytime.
+• Local PC editor: Pair a computer over private Wi-Fi for a temporary, fingerprint-verified HTTPS editing session.
 
-Paisa uses the network for the optional computer connection. Check the certificate fingerprint on your phone before pairing. External links open only when you choose them. Donations are optional and unlock no features.
+Every feature is free and open source. Network access is used only for the optional local PC connection, and external links open only when tapped. Optional donations support development and unlock nothing.

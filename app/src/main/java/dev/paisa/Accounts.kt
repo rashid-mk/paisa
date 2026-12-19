@@ -38,13 +38,13 @@ private fun groupIcon(group:String):ImageVector=when(group){
     BackHandler(account!=null){selected=""}
     if(account==null){
         val included=b.s.accounts.filterNot{it.exclude}.map{balances.getValue(it.name)}
-        LazyColumn(contentPadding=PaddingValues(top=6.dp,bottom=110.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        LazyColumn(contentPadding=PaddingValues(top=6.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             item(key="head"){
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(bottom=4.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                         Text("Accounts",style=MaterialTheme.typography.headlineMedium)
-                        Surface(onClick={show=!show},shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.55f)){
-                            Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){Icon(if(show)Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,"Show hidden",tint=scheme.onSurface)}
+                        Surface(onClick={show=!show},shape=CircleShape,color=scheme.surface){
+                            Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(if(show)Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,"Show hidden",tint=scheme.onSurface)}
                         }
                     }
                     Summary(listOf("Assets","Liabilities","Net worth"),listOf(included.filter{it>0}.sum(),-included.filter{it<0}.sum(),included.sum()),b.s.decimals)
@@ -55,8 +55,15 @@ private fun groupIcon(group:String):ImageVector=when(group){
                 itemsIndexed(accounts,key={_,ac->ac.name}){idx,ac->
                     Surface({selected=ac.name},shape=groupShape(idx,accounts.size),color=scheme.surface){
                         Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-                            Box(Modifier.size(42.dp).background(scheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){
-                                Icon(groupIcon(ac.group),null,tint=scheme.onSecondaryContainer,modifier=Modifier.size(21.dp))
+                            val tone=when(ac.group){
+                                "Cash" -> Tone.Lime
+                                "Bank" -> Tone.Sky
+                                "Credit card","Loan" -> Tone.Rose
+                                "Investment","Savings" -> Tone.Mint
+                                else -> Tone.Sun
+                            }
+                            Box(Modifier.size(46.dp).background(tone.fill,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
+                                Icon(groupIcon(ac.group),null,tint=tone.text,modifier=Modifier.size(23.dp))
                             }
                             Column(Modifier.weight(1f).padding(horizontal=12.dp)){
                                 Text(ac.name,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.bodyLarge)
@@ -80,25 +87,25 @@ private fun groupIcon(group:String):ImageVector=when(group){
             m.month.name.take(3) to account.opening.plus(b.timeline.window("",m.plusMonths(1).atDay(1).toString()).sumOf{it.change(selected)})
         }
     }
-    LazyColumn(contentPadding=PaddingValues(top=6.dp,bottom=110.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    LazyColumn(contentPadding=PaddingValues(top=6.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         item(key="head"){
             Column(verticalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.padding(bottom=4.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Surface(onClick=back,shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.6f)){
-                        Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ArrowBack,"Back",tint=scheme.onSurface)}
+                    Surface(onClick=back,shape=CircleShape,color=scheme.surface){
+                        Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ArrowBack,"Back",tint=scheme.onSurface)}
                     }
                     Heading(selected,Modifier.weight(1f).padding(start=10.dp))
-                    Surface(onClick=form,shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.6f)){
-                        Box(Modifier.size(40.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Edit,"Edit",tint=scheme.onSurface)}
+                    Surface(onClick=form,shape=CircleShape,color=scheme.surface){
+                        Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.Edit,"Edit",tint=scheme.onSurface)}
                     }
                 }
-                Panel{
+                TintCard(Tone.Sky){
                     Text("Current balance",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
                     Text(money(balances.getValue(selected),b.s.decimals),style=MaterialTheme.typography.headlineMedium)
                     if(account.payer!="")Hint("Closes on ${account.closing} · Due on ${account.due} from ${account.payer}")
                     HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
                     Hint("Month-end balances · ₹")
-                    Trend(trend,range=true,format={compactMoney(it)})
+                    Trend(trend,range=true,format={compactMoney(it)},barColor=Tone.Sky.text)
                     TextButton({edit(Tx(account=selected,type="Adjustment",category="Balance correction"))}){Text("Adjust balance")}
                 }
             }
@@ -169,10 +176,12 @@ private fun groupIcon(group:String):ImageVector=when(group){
                     SectionLabel("Appearance")
                     Hint("Theme · Dark uses pure black for AMOLED screens")
                     Choices(listOf("System","Light","Dark"),s.dark){set(s.copy(dark=it))}
-                    Hint("Accent colour · Dynamic uses your wallpaper")
-                    Choices(listOf("Iris","Teal","Blue","Plum","Dynamic"),s.accent){set(s.copy(accent=it))}
+                    val dynamic=android.os.Build.VERSION.SDK_INT>=31
+                    val accents=if(dynamic) staticAccents+"Dynamic" else staticAccents
+                    Hint(if(dynamic) "Accent colour · Dynamic uses your wallpaper" else "Accent colour")
+                    Choices(accents,if(s.accent=="Dynamic" && !dynamic) "Pastel" else s.accent){set(s.copy(accent=it))}
                     Hint("Quick-add widget")
-                    Choices(listOf("Forest","Ink","Plum","Glass"),s.widget){set(s.copy(widget=it))}
+                    Choices(listOf("Pastel","Forest","Ink","Plum","Glass"),s.widget){set(s.copy(widget=it))}
                 }
                 Panel{
                     SectionLabel("Layout")

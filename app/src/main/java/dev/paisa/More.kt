@@ -47,7 +47,7 @@ fun toolTitle(id:String)=toolsById[id]?.title?:id
 fun toolDetail(id:String)=toolsById[id]?.explanation?:""
 
 @Composable fun Seal(icon:ImageVector,size:Int){
-    val tint=scheme.primary
+    val tint=actionFill
     Box(Modifier.size(size.dp),contentAlignment=Alignment.Center){
         Canvas(Modifier.fillMaxSize()){
             val path=androidx.compose.ui.graphics.Path()
@@ -61,7 +61,7 @@ fun toolDetail(id:String)=toolsById[id]?.explanation?:""
             path.close()
             drawPath(path,tint)
         }
-        Icon(icon,null,Modifier.size((size*.5f).dp),tint=scheme.onPrimary)
+        Icon(icon,null,Modifier.size((size*.5f).dp),tint=actionText)
     }
 }
 fun groupShape(i:Int,count:Int):RoundedCornerShape{
@@ -72,7 +72,10 @@ fun groupShape(i:Int,count:Int):RoundedCornerShape{
 @Composable fun SettingLink(icon:ImageVector,title:String,summary:String,i:Int,count:Int,click:()->Unit,checked:Boolean?=null){
     Surface(onClick=click,shape=groupShape(i,count),color=scheme.surface,modifier=Modifier.fillMaxWidth()){
         Row(Modifier.padding(horizontal=16.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
-            Icon(icon,null,Modifier.size(25.dp),tint=scheme.primary)
+            val tone=when(i%4){0->Tone.Sky;1->Tone.Rose;2->Tone.Lime;else->Tone.Sun}
+            Box(Modifier.size(42.dp).background(tone.fill,RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){
+                Icon(icon,null,Modifier.size(22.dp),tint=tone.text)
+            }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 Text(title,style=MaterialTheme.typography.titleMedium)
                 Hint(summary)
@@ -86,7 +89,9 @@ fun groupShape(i:Int,count:Int):RoundedCornerShape{
     Surface(onClick=click,modifier=modifier,shape=RoundedCornerShape(26.dp),color=color,contentColor=foreground){
         Column(Modifier.padding(16.dp)){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                Icon(icon,null,Modifier.size(28.dp))
+                Box(Modifier.size(42.dp).background(foreground.copy(alpha=.09f), CircleShape),contentAlignment=Alignment.Center){
+                    Icon(icon,null,Modifier.size(25.dp))
+                }
                 Icon(Icons.Rounded.ArrowOutward,null,Modifier.size(18.dp))
             }
             Spacer(Modifier.height(18.dp))
@@ -105,10 +110,10 @@ fun groupShape(i:Int,count:Int):RoundedCornerShape{
     LaunchedEffect(q){list.scrollToItem(0)}
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
-            Text("More",Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge)
-            Seal(Icons.Rounded.Tune,46)
+            Text("More",Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium)
+            PaisaMark(46)
         }
-        Surface(shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.72f)){
+        Surface(shape=CircleShape,color=scheme.surface){
             Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
                 Icon(Icons.Rounded.Search,null,tint=scheme.onSurfaceVariant)
                 BasicTextField(q,{q=it},modifier=Modifier.weight(1f).padding(horizontal=12.dp).semantics{contentDescription="Search settings"},
@@ -120,8 +125,8 @@ fun groupShape(i:Int,count:Int):RoundedCornerShape{
         LazyColumn(state=list,contentPadding=PaddingValues(top=14.dp,bottom=40.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
             if(q.isBlank())item{
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    Shortcut(Icons.Rounded.Fingerprint,"App lock",if(a.secure())"On" else "Off · Set up",Modifier.weight(1f),scheme.primaryContainer,scheme.onPrimaryContainer){select("Security")}
-                    Shortcut(Icons.Rounded.Backup,"Backups",if(a.prefs.contains("dest"))"Daily" else "Save a copy",Modifier.weight(1f),scheme.tertiaryContainer,scheme.onTertiaryContainer){select("Import & backup")}
+                    Shortcut(Icons.Rounded.Fingerprint,"App lock",if(a.secure())"On" else "Off · Set up",Modifier.weight(1f),Tone.Rose.fill,Tone.Rose.text){select("Security")}
+                    Shortcut(Icons.Rounded.Backup,"Backups",if(a.prefs.contains("dest"))"Daily" else "Save a copy",Modifier.weight(1f),scheme.primaryContainer,scheme.onPrimaryContainer){select("Import & backup")}
                 }
             }
             if(sections.isEmpty())item{Panel{Text("No matching settings");Hint("Try “PIN”, “budget” or “export”.")}}

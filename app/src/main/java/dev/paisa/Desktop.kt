@@ -160,10 +160,10 @@ class Server(val data:Paisa,val ip:String):NanoHTTPD(ip,8443){
     val view=androidx.compose.ui.platform.LocalView.current
     DisposableEffect(running){view.keepScreenOn=running;onDispose{view.keepScreenOn=false}}
     Page("PC Manager",back){
-        Panel{
+        TintCard(Tone.Sky){
             Row(verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.size(54.dp).background(scheme.primaryContainer,CircleShape),contentAlignment=Alignment.Center){
-                    Icon(Icons.Rounded.Computer,null,tint=scheme.onPrimaryContainer)
+                Box(Modifier.size(54.dp).background(Tone.Sky.text.copy(alpha=.1f),CircleShape),contentAlignment=Alignment.Center){
+                    Icon(Icons.Rounded.Computer,null,tint=Tone.Sky.text)
                 }
                 Column(Modifier.padding(start=14.dp)){
                     Text("Edit on your computer",style=MaterialTheme.typography.titleMedium)
@@ -192,7 +192,7 @@ class Server(val data:Paisa,val ip:String):NanoHTTPD(ip,8443){
         }
         if(running&&server==null)Hint("Starting secure session…")
         Button({running=!running},Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(18.dp),
-            colors=ButtonDefaults.buttonColors(containerColor=if(running)scheme.error else scheme.primary,contentColor=if(running)scheme.onError else scheme.onPrimary)){
+            colors=ButtonDefaults.buttonColors(containerColor=if(running)scheme.error else actionFill,contentColor=if(running)scheme.onError else actionText)){
             Icon(if(running)Icons.Rounded.Close else Icons.Rounded.Computer,null,Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(if(running)"Stop session" else "Start PC Manager")

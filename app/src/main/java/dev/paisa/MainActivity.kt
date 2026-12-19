@@ -81,19 +81,8 @@ class MainActivity:ComponentActivity(){
         else->{
             BackHandler(tab!=0){tab=0}
             Scaffold(containerColor=scheme.background,bottomBar={
-                NavigationBar(containerColor=if(scheme.background==Color.Black) Color.Black else scheme.surface,tonalElevation=0.dp){
-                    tabs.forEachIndexed{i,t->NavigationBarItem(selected=tab==i,onClick={tab=i},
-                        icon={Icon(icons[i],t)},label={Text(t,fontSize=12.sp,maxLines=1,fontWeight=if(tab==i)FontWeight.Bold else FontWeight.Medium)},
-                        colors=NavigationBarItemDefaults.colors(
-                            selectedIconColor=scheme.onPrimary,selectedTextColor=scheme.onSurface,
-                            indicatorColor=scheme.primary,unselectedIconColor=scheme.onSurfaceVariant,unselectedTextColor=scheme.onSurfaceVariant))}
-                }
-            },floatingActionButton={
-                if(tab==0||tab==2)FloatingActionButton({if(tab==2){account="";page="Account"}else draft=fresh()},
-                    modifier=Modifier.size(62.dp),shape=RoundedCornerShape(22.dp),
-                    containerColor=scheme.primary,contentColor=scheme.onPrimary,
-                    elevation=FloatingActionButtonDefaults.elevation(defaultElevation=3.dp, pressedElevation=6.dp)){
-                    Icon(Icons.Rounded.Add,"Add",Modifier.size(30.dp))
+                TabDock(tab,{tab=it}){
+                    if(tab==2){ account=""; page="Account" } else draft=fresh()
                 }
             }){pad->
                 Box(Modifier.padding(pad).padding(horizontal=16.dp)){

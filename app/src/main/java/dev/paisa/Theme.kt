@@ -1,6 +1,5 @@
 package dev.paisa
 import android.os.Build
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -11,11 +10,11 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -23,19 +22,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
 
-val ink = Color(0xff0e3b34)
-val lime = Color(0xffcdf59a)
-val rose = Color(0xffcf505c)
-val heroStart = Color(0xff0b3731)
-val heroEnd = Color(0xff17695a)
-val round = RoundedCornerShape(24.dp)
+val rose = Color(0xffd44c79)
+val round = RoundedCornerShape(26.dp)
 val scheme @Composable get() = MaterialTheme.colorScheme
 val app @Composable get() = LocalContext.current.applicationContext as Paisa
 val modes = listOf("Daily","Calendar","Weekly","Monthly","Total")
 val tabs = listOf("Activity","Insights","Accounts","More")
-val icons = listOf(Icons.Rounded.ReceiptLong, Icons.Rounded.DonutLarge, Icons.Rounded.AccountBalanceWallet, Icons.Rounded.Widgets)
-
-val heroBrush = Brush.linearGradient(listOf(heroStart, heroEnd))
+val icons = listOf(Icons.Outlined.Home, Icons.Outlined.DonutLarge, Icons.Outlined.AccountBalanceWallet, Icons.Outlined.GridView)
 
 private fun lightScheme(primary: Color, container: Color, onContainer: Color) = lightColorScheme(
     primary=primary, onPrimary=Color.White,
@@ -95,32 +88,52 @@ internal fun ColorScheme.amoled() = copy(
 
 @Composable fun PaisaTheme(dark:Boolean, accent:String, content:@Composable ()->Unit){
     val ctx=LocalContext.current
-    val colors=remember(dark,accent){
-        val dynamic=accent=="Dynamic"&&Build.VERSION.SDK_INT>=31
-        val base=if(dynamic){
+    val configuration=androidx.compose.ui.platform.LocalConfiguration.current
+    val colors=remember(dark,accent,configuration){
+        val wallpaper=if(accent=="Dynamic" && Build.VERSION.SDK_INT>=31){
             if(dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        }else when(accent){
-            "Iris"->if(dark)darkColorScheme(
-                primary=Color(0xffcac0ff),onPrimary=Color(0xff2f205e),primaryContainer=Color(0xff493883),onPrimaryContainer=Color(0xffebe6ff),
-                secondaryContainer=Color(0xff3c3852),onSecondaryContainer=Color(0xffeae5fe),tertiaryContainer=Color(0xff354e45),onTertiaryContainer=Color(0xffb5f6d9),
-                onSurface=Color(0xfff5f1ff),onSurfaceVariant=Color(0xffcac6d6))
-            else lightColorScheme(
-                primary=Color(0xff5642b5),onPrimary=Color.White,primaryContainer=Color(0xffe4ddff),onPrimaryContainer=Color(0xff2c195f),
-                secondaryContainer=Color(0xffebe6f7),onSecondaryContainer=Color(0xff39334f),tertiaryContainer=Color(0xffc9f1dd),onTertiaryContainer=Color(0xff0f4638),
-                background=Color(0xfff3f2f9),onBackground=Color(0xff1d1b28),surface=Color.White,surfaceVariant=Color(0xffe7e4f0),
-                onSurface=Color(0xff1d1b28),onSurfaceVariant=Color(0xff555268),outlineVariant=Color(0xffd3cfdf))
-            "Blue"->if(dark) darkScheme(Color(0xffaec6ff),Color(0xff173a84),Color(0xffd9e2ff)) else lightScheme(Color(0xff3357a8),Color(0xffd9e2ff),Color(0xff001944))
-            "Plum"->if(dark) darkScheme(Color(0xfff2b3e4),Color(0xff6a2b60),Color(0xfffcd7f1)) else lightScheme(Color(0xff85427a),Color(0xfffcd7f1),Color(0xff380038))
-            else->if(dark) darkScheme(Color(0xff7fd9bc),Color(0xff005142),Color(0xffbff2e2)) else lightScheme(Color(0xff006b57),Color(0xffc2f3e3),Color(0xff002019))
-        }
-        if(dark) base.amoled() else base
+        }else null
+        paisaColors(dark,accent,wallpaper)
     }
     MaterialTheme(colorScheme=colors, typography=paisaType, shapes=paisaShapes, content=content)
 }
 
-@Composable fun Heading(name:String, modifier:Modifier=Modifier){Text(name,modifier,style=MaterialTheme.typography.headlineSmall)}
+internal val staticAccents=listOf("Pastel","Iris","Teal","Blue","Plum")
+
+internal fun paisaColors(dark:Boolean,accent:String,wallpaper:ColorScheme?=null):ColorScheme {
+    val base=when(accent){
+        "Dynamic" -> wallpaper ?: return paisaColors(dark,"Pastel")
+        "Pastel"->if(dark) darkScheme(Tone.Lime.glow,Tone.Lime.night,Tone.Lime.glow).copy(
+            onPrimary=Tone.Lime.ink,secondaryContainer=Tone.Sky.night,onSecondaryContainer=Tone.Sky.glow,
+            tertiaryContainer=Tone.Rose.night,onTertiaryContainer=Tone.Rose.glow)
+        else lightScheme(Color(0xff202229),Tone.Lime.paper,Tone.Lime.ink).copy(
+            secondaryContainer=Tone.Sky.paper,onSecondaryContainer=Tone.Sky.ink,
+            tertiaryContainer=Tone.Rose.paper,onTertiaryContainer=Tone.Rose.ink)
+        "Iris"->if(dark)darkColorScheme(
+            primary=Color(0xffcac0ff),onPrimary=Color(0xff2f205e),primaryContainer=Color(0xff493883),onPrimaryContainer=Color(0xffebe6ff),
+            secondaryContainer=Color(0xff3c3852),onSecondaryContainer=Color(0xffeae5fe),tertiaryContainer=Color(0xff354e45),onTertiaryContainer=Color(0xffb5f6d9),
+            onSurface=Color(0xfff5f1ff),onSurfaceVariant=Color(0xffcac6d6))
+        else lightColorScheme(
+            primary=Color(0xff5642b5),onPrimary=Color.White,primaryContainer=Color(0xffe4ddff),onPrimaryContainer=Color(0xff2c195f),
+            secondaryContainer=Color(0xffebe6f7),onSecondaryContainer=Color(0xff39334f),tertiaryContainer=Color(0xffc9f1dd),onTertiaryContainer=Color(0xff0f4638),
+            background=Color(0xfff3f2f9),onBackground=Color(0xff1d1b28),surface=Color.White,surfaceVariant=Color(0xffe7e4f0),
+            onSurface=Color(0xff1d1b28),onSurfaceVariant=Color(0xff555268),outlineVariant=Color(0xffd3cfdf))
+        "Blue"->if(dark) darkScheme(Color(0xffaec6ff),Color(0xff173a84),Color(0xffd9e2ff)) else lightScheme(Color(0xff3357a8),Color(0xffd9e2ff),Color(0xff001944))
+        "Plum"->if(dark) darkScheme(Color(0xfff2b3e4),Color(0xff6a2b60),Color(0xfffcd7f1)) else lightScheme(Color(0xff85427a),Color(0xfffcd7f1),Color(0xff380038))
+        else->if(dark) darkScheme(Color(0xff7fd9bc),Color(0xff005142),Color(0xffbff2e2)) else lightScheme(Color(0xff006b57),Color(0xffc2f3e3),Color(0xff002019))
+    }
+    return if(dark) base.amoled() else base.copy(
+        background=Color(0xfff4f5f7), onBackground=Color(0xff191c24),
+        surface=Color.White, surfaceBright=Color.White, onSurface=Color(0xff191c24),
+        surfaceVariant=Color(0xffe7eaf0), onSurfaceVariant=Color(0xff555e6d),
+        outlineVariant=Color(0xffd5dae2), surfaceContainer=Color(0xffeef0f5),
+        surfaceContainerHigh=Color(0xfff1f3f7),surfaceContainerHighest=Color(0xffe7eaf0)
+    )
+}
+
+@Composable fun Heading(name:String, modifier:Modifier=Modifier){Text(name,modifier,style=MaterialTheme.typography.headlineSmall, maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}
 @Composable fun Hint(text:String, modifier:Modifier=Modifier, maxLines:Int=Int.MAX_VALUE){Text(text,modifier,color=scheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,lineHeight=18.sp,maxLines=maxLines,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}
-@Composable fun SectionLabel(text:String){Text(text,color=scheme.primary,style=MaterialTheme.typography.titleSmall,modifier=Modifier.padding(start=5.dp,top=14.dp,bottom=5.dp))}
+@Composable fun SectionLabel(text:String){Text(text,color=scheme.onSurface,style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(start=4.dp,top=10.dp,bottom=5.dp))}
 @Composable fun Action(icon:ImageVector,name:String,f:()->Unit){IconButton(f){Icon(icon,name,tint=scheme.onSurfaceVariant)}}
 @Composable fun Field(label:String,v:String,num:Boolean=false,password:Boolean=false,f:(String)->Unit){
     OutlinedTextField(v,f,label={Text(label)},singleLine=true,shape=RoundedCornerShape(16.dp),
@@ -136,24 +149,21 @@ internal fun ColorScheme.amoled() = copy(
     val compact=options==types || options==modes+"Custom"
     val visible=if(compact)options.take(3) else options
     FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-        visible.forEachIndexed{i,v->
+        visible.forEach{v->
             val selected=value==v
-            val radius by animateDpAsState(if(selected)24.dp else 6.dp,label="Choice shape")
-            val left=if(i==0)24.dp else radius
-            val right=if(!compact&&i==visible.lastIndex)24.dp else radius
-            Box(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(left,right,right,left))
-                .background(if(selected)scheme.primary else scheme.surfaceVariant)
+            Box(Modifier.heightIn(min=48.dp).clip(CircleShape)
+                .background(if(selected)actionFill else scheme.surfaceVariant)
                 .selectable(selected=selected,role=Role.RadioButton,onClick={set(v)})
                 .padding(horizontal=if(compact)10.dp else 13.dp,vertical=10.dp),contentAlignment=Alignment.Center){
-                Text(v,style=MaterialTheme.typography.labelLarge,color=if(selected)scheme.onPrimary else scheme.onSurfaceVariant)
+                Text(v,style=MaterialTheme.typography.labelLarge,color=if(selected)actionText else scheme.onSurfaceVariant)
             }
         }
         if(compact){
             var open by remember{mutableStateOf(false)}
             Box{
                 val active=value !in visible
-                Surface({open=true},color=if(active)scheme.primary else scheme.surfaceVariant,
-                    shape=if(active)CircleShape else RoundedCornerShape(6.dp,24.dp,24.dp,6.dp)){
+                Surface({open=true},color=if(active)actionFill else scheme.surfaceVariant,
+                    contentColor=if(active)actionText else scheme.onSurfaceVariant,shape=CircleShape){
                     Row(Modifier.heightIn(min=48.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
                         if(active)Text(value,style=MaterialTheme.typography.labelLarge)
                         Icon(Icons.Rounded.ExpandMore,"More options")
@@ -169,8 +179,7 @@ internal fun ColorScheme.amoled() = copy(
 @Composable fun Pick(label:String,options:List<String>,value:String,set:(String)->Unit){
     var open by remember{mutableStateOf(false)}
     Box{
-        Surface({open=true},shape=RoundedCornerShape(16.dp),color=scheme.surfaceVariant.copy(alpha=.45f),
-            border=BorderStroke(1.dp,scheme.outlineVariant.copy(alpha=.7f))){
+        Surface({open=true},shape=RoundedCornerShape(18.dp),color=scheme.surfaceVariant.copy(alpha=.62f)){
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
                 Hint(label);Spacer(Modifier.width(12.dp));Text(value.ifEmpty{"Choose"},Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
                 Icon(Icons.Rounded.ExpandMore,null,tint=scheme.onSurfaceVariant)
@@ -200,7 +209,7 @@ internal fun ColorScheme.amoled() = copy(
     BackHandler(onBack=back)
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp)){
         Row(Modifier.padding(top=6.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically){
-            Surface(onClick=back,shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.6f)){
+            Surface(onClick=back,shape=CircleShape,color=scheme.surface){
                 Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ArrowBack,"Back",tint=scheme.onSurface)}
             }
             Spacer(Modifier.width(12.dp))

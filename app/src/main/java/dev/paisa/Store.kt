@@ -97,7 +97,7 @@ class Daily(ctx:Context,params:WorkerParameters):Worker(ctx,params){
             if(book.s.reminder && app.prefs.getString("reminded","")!=day){
                 val nm=app.getSystemService(NotificationManager::class.java)
                 nm.createNotificationChannel(NotificationChannel("daily","Daily entries",NotificationManager.IMPORTANCE_DEFAULT))
-                nm.notify(1,Notification.Builder(app,"daily").setSmallIcon(R.drawable.logo)
+                nm.notify(1,Notification.Builder(app,"daily").setSmallIcon(R.drawable.wallet_mono)
                     .setContentTitle("Paisa").setContentText("Review today’s transactions")
                     .setContentIntent(shortcut(app,0)).setAutoCancel(true).build())
                 app.prefs.edit().putString("reminded",day).apply()
@@ -115,10 +115,14 @@ fun shortcut(ctx:Context,i:Int):PendingIntent = PendingIntent.getActivity(ctx,i,
 class Quick:AppWidgetProvider(){
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){
         val view=RemoteViews(c.packageName,R.layout.quick)
-        val tone=(c.applicationContext as Paisa).prefs.getString("widget","Forest")
-        val color=when(tone){"Ink"->0xff1e292b;"Plum"->0xff814474;"Glass"->0x99133330;else->0xff006857}
+        val tone=(c.applicationContext as Paisa).prefs.getString("widget","Pastel")
+        val color=when(tone){"Pastel"->0xff202229;"Ink"->0xff1e292b;"Plum"->0xff814474;"Glass"->0x99133330;else->0xff006857}
         view.setInt(R.id.quickRoot,"setBackgroundColor",color.toInt())
-        listOf(R.id.b0,R.id.b1,R.id.b2).forEachIndexed{i,id->view.setOnClickPendingIntent(id,shortcut(c,i))}
+        val colors=listOf(0xffffcbe4,0xffd4f492,0xffbedcff)
+        listOf(R.id.b0,R.id.b1,R.id.b2).forEachIndexed{i,id->
+            view.setTextColor(id,if(tone=="Pastel")colors[i].toInt() else android.graphics.Color.WHITE)
+            view.setOnClickPendingIntent(id,shortcut(c,i))
+        }
         m.updateAppWidget(ids,view)
     }
 }

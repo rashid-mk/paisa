@@ -82,7 +82,7 @@ private fun MainActivity.prompt(signal:CancellationSignal,title:String,allowCred
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(28.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
         Spacer(Modifier.height(44.dp))
-        Seal(Icons.Rounded.Lock,84)
+        PaisaMark(88)
         Heading("Unlock Paisa")
         Hint(if(pin)"Enter your Paisa PIN to see your accounts." else "Use your fingerprint, face or phone screen lock.")
         if(pin){
@@ -164,7 +164,8 @@ private enum class Change { PIN, ENABLE, DISABLE, REMOVE }
     if(step!=Step.HOME)BackHandler{if(!busy)reset()}
     if(step==Step.HOME){
         val enabled=pin||bio
-        Surface(color=if(enabled)scheme.primaryContainer else scheme.secondaryContainer,shape=RoundedCornerShape(30.dp)){
+        val statusTone=if(enabled)Tone.Lime else Tone.Rose
+        Surface(color=statusTone.fill,contentColor=statusTone.text,shape=round){
             Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Seal(if(enabled)Icons.Rounded.VerifiedUser else Icons.Rounded.LockOpen,58)
                 Heading(if(enabled)"App lock is on" else "App lock is off")

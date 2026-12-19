@@ -26,36 +26,41 @@ import java.time.temporal.TemporalAdjusters
 
 @Composable fun Summary(labels:List<String>,values:List<Long>,decimals:Boolean=true){
     var hidden by remember{mutableStateOf(false)}
-    val theme=scheme
-    val dark=theme.background.luminance()<0.4f
-    val base=if(dark)theme.primaryContainer else theme.primary
-    val fg=if(dark)theme.onPrimaryContainer else theme.onPrimary
-    val hero=if(dark)theme.primary else Color(0xffdeff9b)
-    Surface(color=base,contentColor=fg,shape=RoundedCornerShape(32.dp)){
-        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Text(labels[2],Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
-                IconButton({hidden=!hidden},Modifier.size(42.dp)){
-                    Icon(if(hidden)Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,if(hidden)"Show amounts" else "Hide amounts")
+    fun amount(i:Int)=if(hidden)"••••••" else money(values[i],decimals)
+    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Box(Modifier.fillMaxWidth().clip(round).background(scheme.primaryContainer)){
+            OrbitBackground(Modifier.matchParentSize())
+            Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=15.dp),
+                verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f)){
+                    Text(labels[2],style=MaterialTheme.typography.titleSmall,color=scheme.onPrimaryContainer)
+                    Text(amount(2),style=MaterialTheme.typography.headlineLarge,color=scheme.onPrimaryContainer,
+                        autoSize=androidx.compose.foundation.text.TextAutoSize.StepBased(14.sp,34.sp),
+                        maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(6.dp))
+                IconButton({hidden=!hidden},Modifier.background(scheme.onPrimaryContainer.copy(alpha=.09f),CircleShape)){
+                    Icon(if(hidden)Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        if(hidden)"Show amounts" else "Hide amounts",tint=scheme.onPrimaryContainer)
                 }
             }
-            val value=if(hidden)"••••••" else money(values[2],decimals)
-            Text(value,fontWeight=FontWeight.SemiBold,letterSpacing=(-1).sp,fontSize=if(value.length>12)28.sp else 38.sp,lineHeight=42.sp)
-            Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment=Alignment.CenterVertically){
-                repeat(2){i->
-                    Column(Modifier.weight(1f)){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Icon(if(i==0)Icons.Rounded.SouthWest else Icons.Rounded.NorthEast,null,Modifier.size(17.dp),tint=if(i==0)hero else fg)
-                            Spacer(Modifier.width(5.dp))
-                            Text(labels[i],style=MaterialTheme.typography.labelMedium)
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            repeat(2){i->
+                TintCard(if(i==0)Tone.Sky else Tone.Rose,Modifier.weight(1f)){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.size(26.dp).background(LocalContentColor.current.copy(alpha=.09f),CircleShape),
+                            contentAlignment=Alignment.Center){
+                            Icon(if(i==0)Icons.Rounded.SouthWest else Icons.Rounded.NorthEast,null,Modifier.size(16.dp))
                         }
-                        Text(if(hidden)"••••" else money(values[i],decimals),fontWeight=FontWeight.SemiBold,color=if(i==0)hero else fg)
+                        Spacer(Modifier.width(7.dp))
+                        Text(labels[i],style=MaterialTheme.typography.labelLarge)
                     }
-                    if(i==0){Box(Modifier.padding(horizontal=12.dp).size(1.dp,34.dp).background(fg.copy(alpha=.3f)))}
+                    Text(amount(i),fontWeight=FontWeight.Bold,letterSpacing=(-.45).sp,
+                        autoSize=androidx.compose.foundation.text.TextAutoSize.StepBased(11.sp,22.sp),
+                        maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -63,12 +68,20 @@ import java.time.temporal.TemporalAdjusters
     val cat=s.cats.find{it.name==t.category}
     val plus=t.type=="Income"||t.type=="Refund"
     val glyph=when{selected->"✓";t.type=="Transfer"->"⇄";else->cat?.icon?:"•"}
-    Surface(shape=RoundedCornerShape(18.dp),
+    val tone=when{
+        plus -> Tone.Mint
+        t.type=="Transfer" -> Tone.Sky
+        t.category=="Food" -> Tone.Sun
+        t.category=="Transport" -> Tone.Sky
+        t.category=="Shopping" || t.category=="Health" -> Tone.Rose
+        else -> Tone.Lime
+    }
+    Surface(shape=RoundedCornerShape(22.dp),
         color=if(selected)scheme.primaryContainer else scheme.surface,
 
-        modifier=Modifier.padding(vertical=1.dp).combinedClickable(onClick=click,onLongClick=long)){
+        modifier=Modifier.padding(vertical=3.dp).combinedClickable(onClick=click,onLongClick=long)){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
-            Box(Modifier.size(42.dp).background(if(plus)scheme.tertiaryContainer else if(t.type=="Transfer")scheme.primaryContainer else scheme.secondaryContainer,CircleShape),contentAlignment=Alignment.Center){
+            Box(Modifier.size(42.dp).background(tone.fill,RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){
                 val icon=when{
                     selected->Icons.Rounded.Check
                     t.type=="Transfer"->Icons.Rounded.SwapHoriz
@@ -81,7 +94,7 @@ import java.time.temporal.TemporalAdjusters
                     t.category=="Health"->Icons.Rounded.Favorite
                     else->null
                 }
-                if(icon==null)Text(glyph,fontSize=19.sp)else Icon(icon,null,tint=if(plus)scheme.onTertiaryContainer else scheme.onSecondaryContainer)
+                if(icon==null)Text(glyph,fontSize=19.sp)else Icon(icon,null,tint=tone.text)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)){
@@ -91,14 +104,14 @@ import java.time.temporal.TemporalAdjusters
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment=Alignment.End){
                 Text((if(plus)"+" else if(t.type=="Expense")"−" else "")+money(t.amount,s.decimals),fontWeight=FontWeight.SemiBold,
-                    color=if(plus)scheme.primary else scheme.onSurface,style=MaterialTheme.typography.bodyLarge)
+                    color=if(plus)Tone.Mint.text else scheme.onSurface,style=MaterialTheme.typography.bodyLarge)
                 if(t.fee>0)Hint("Fee "+money(t.fee))
                 else if(t.currency!="INR")Hint(t.currency+" "+t.original)
             }
         }
     }
 }
-val palette=listOf(Color(0xff167565),Color(0xffeb9965),Color(0xff8c7cc8),Color(0xffe1b647),Color(0xff5fa8c7),rose,Color(0xff4fb286),Color(0xffb06ab3))
+val palette=listOf(Color(0xff4081de),Color(0xfff392b6),Color(0xff54bb9f),Color(0xffedb347),Color(0xff9875dd),rose,Color(0xff4fb286),Color(0xffb06ab3))
 @Composable fun Pie(values:List<Slice>,select:(String)->Unit){
     val total=remember(values){values.sumOf{it.amount}}
     if(total<=0){Hint("No positive totals for this period");return}
@@ -145,8 +158,8 @@ fun compactMoney(paise:Long):String {
             Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable{select(i)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Text(format(n),fontSize=10.sp,maxLines=1,color=scheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
-                val h=if(range&&span>0)14+58*((n-lo).toFloat()/span) else 6+66*abs(n.toFloat()/max)
-                Box(Modifier.width(20.dp).height(h.dp).background(barColor ?: if(n<0)rose else scheme.primary,RoundedCornerShape(8.dp)))
+                val h=if(range&&span>0)14+58*((n-lo).toFloat()/span) else if(n==0L)0f else 5+67*abs(n.toFloat()/max)
+                Box(Modifier.width(22.dp).height(h.dp).background(barColor ?: if(n<0)rose else Tone.Sky.text,CircleShape))
                 Spacer(Modifier.height(4.dp))
                 Hint(label)
             }
@@ -238,19 +251,19 @@ fun compactMoney(paise:Long):String {
     BackHandler(selection.isNotEmpty()){selection=emptySet()}
     Column{
         Row(Modifier.padding(top=6.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically){
-            Surface(onClick={shift(-1)},shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.55f)){
-                Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ChevronLeft,"Previous",tint=scheme.onSurface)}
+            Surface(onClick={shift(-1)},shape=CircleShape,color=scheme.surface){
+                Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ChevronLeft,"Previous",tint=scheme.onSurface)}
             }
             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable{m=period(LocalDate.now(),s.month);start=today()}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Text(when(mode){"Week"->from.toString();"Custom"->"Custom range";"Year","Monthly"->m.year.toString();else->m.format(DateTimeFormatter.ofPattern("MMM yyyy"))},
                     style=MaterialTheme.typography.headlineSmall,maxLines=1)
             }
-            Surface(onClick={shift(1)},shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.55f)){
-                Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ChevronRight,"Next",tint=scheme.onSurface)}
+            Surface(onClick={shift(1)},shape=CircleShape,color=scheme.surface){
+                Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ChevronRight,"Next",tint=scheme.onSurface)}
             }
             Spacer(Modifier.width(6.dp))
-            Surface(onClick={filter=!filter},shape=CircleShape,color=if(filter)scheme.primary else scheme.surfaceVariant.copy(alpha=.55f)){
-                Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Icon(if(filter)Icons.Rounded.Close else Icons.Rounded.Search,"Search and filter",tint=if(filter)scheme.onPrimary else scheme.onSurface)}
+            Surface(onClick={filter=!filter},shape=CircleShape,color=if(filter)scheme.primary else scheme.surface){
+                Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(if(filter)Icons.Rounded.Close else Icons.Rounded.Search,"Search and filter",tint=if(filter)scheme.onPrimary else scheme.onSurface)}
             }
         }
         if(selection.isNotEmpty())Surface(shape=RoundedCornerShape(18.dp),color=scheme.primaryContainer,modifier=Modifier.fillMaxWidth().padding(bottom=6.dp)){
@@ -264,7 +277,7 @@ fun compactMoney(paise:Long):String {
         }
         if(confirm)Confirm("Delete ${selection.size} entries?",{confirm=false}){a.save(b,b.copy(rows=b.rows.filterNot{it.id in selection}));selection=emptySet()}
         var dx by remember{mutableFloatStateOf(0f)}
-        LazyColumn(Modifier.fillMaxSize().pointerInput(m,mode,start){detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={if(abs(dx)>100)shift(if(dx>0)-1 else 1)}){_,delta->dx+=delta}},contentPadding=PaddingValues(top=4.dp,bottom=110.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+        LazyColumn(Modifier.fillMaxSize().pointerInput(m,mode,start){detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={if(abs(dx)>100)shift(if(dx>0)-1 else 1)}){_,delta->dx+=delta}},contentPadding=PaddingValues(top=4.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
             item(key="head"){
                 Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
                     if(filter)Panel{
@@ -286,8 +299,9 @@ fun compactMoney(paise:Long):String {
                     if(stats)Panel{
                         Choices(listOf("Spending","Income"),chart){chart=it;cat="All categories"}
                         Pie(pieParts){cat=it}
-                        HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
-                        SectionLabel("Six-month trend · ₹")
+                    }
+                    if(stats)TintCard(Tone.Sky){
+                        Text("Six-month trend · ₹",style=MaterialTheme.typography.titleMedium)
                         if(selected!=null && categoryColor!=null){
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                                 Box(Modifier.size(10.dp).background(categoryColor,CircleShape))
@@ -298,7 +312,7 @@ fun compactMoney(paise:Long):String {
                         Trend(trend,barColor=categoryColor){m=trendEnd.minusMonths(5L-it);mode="Month"}
                     }
                     if(mode=="Total"||stats&&mode=="Month")Panel{Heading("Budgets");Budgets(s,m,budgetRows)}
-                    if(mode=="Calendar")Panel{
+                    if(mode=="Calendar")TintCard(Tone.Sky){
                         val offset=(first.dayOfWeek.value-s.week+7)%7
                         Row{repeat(7){Text(DayOfWeek.of((s.week-1+it)%7+1).name.take(2),Modifier.weight(1f),fontSize=12.sp,color=scheme.onSurfaceVariant,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}}
                         Spacer(Modifier.height(4.dp))
@@ -317,8 +331,8 @@ fun compactMoney(paise:Long):String {
                             }
                         }}
                     }
-                    if(list.isEmpty())Column(Modifier.fillMaxWidth().padding(vertical=42.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                        Surface(shape=CircleShape,color=scheme.surfaceVariant.copy(alpha=.5f)){Box(Modifier.size(72.dp),contentAlignment=Alignment.Center){Icon(Icons.Rounded.ReceiptLong,null,Modifier.size(34.dp),tint=scheme.onSurfaceVariant)}}
+                    if(list.isEmpty())Column(Modifier.fillMaxWidth().clip(round).background(scheme.surface).padding(vertical=28.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                        PaisaMark(68)
                         Spacer(Modifier.height(12.dp))
                         Text(if(stats)"No data for this period" else "No transactions yet",fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
                         Hint(if(stats)"Try a different period." else "Tap + to add income or spending.")
@@ -328,7 +342,7 @@ fun compactMoney(paise:Long):String {
             sections.forEach{(label,rows,net)->
                 item(key="section:$label"){
                     Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=4.dp,start=4.dp,end=4.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                        Hint(if(label==today())"Today" else if(label==LocalDate.now().minusDays(1).toString())"Yesterday" else label,Modifier.weight(1f))
+                        Text(if(label==today())"Today" else if(label==LocalDate.now().minusDays(1).toString())"Yesterday" else label,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                         Hint(money(net))
                     }
                     s.memos[label]?.let{Text(it,color=scheme.primary,fontWeight=FontWeight.Medium)}
