@@ -1,4 +1,4 @@
-• New Pastel design system with paired Lime, Sky, Rose, Mint and Sun tonal cards for light and pure-black AMOLED dark modes.
-• Floating pill bottom navigation dock and detached circular + button.
-• New adaptive and monochrome wallet launcher icon, plus a Pastel quick-add widget.
-• Updated Activity, Insights, Accounts, Editor, More, App lock, PC Manager and Support screens, plus matching PC editor styles.
+• A fresh pastel look across the whole app, with soft colors in light mode and pure black in dark mode.
+• A new floating bottom bar and round + button that make moving around easier.
+• A new wallet app icon and a matching home screen widget for quick entry.
+• Clearer balance cards, colorful icons for accounts and categories, and a matching look when you connect your computer.

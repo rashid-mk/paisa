@@ -1,11 +1,10 @@
-Paisa is a private, offline-first expense tracker for Android. Record expenses, income, refunds and transfers in Indian rupees—or foreign currencies with custom rates—with no account, ads, tracking or subscription.
+Paisa helps you track your daily spending and savings right on your phone. There are no ads, no accounts to create, and no monthly fees.
 
-• Fast entry: Use a built-in calculator pad, save frequent entries as templates and add transactions from the home screen widget.
-• Clear insights: Track spending by category, compare six-month trends, browse by calendar and set monthly budgets.
-• Complete ledger: Manage cash, bank accounts, credit cards, loans, investments, recurring bills and receipts.
-• Pastel & AMOLED design: Switch between crisp light mode, pure-black dark mode, multiple accents and Android 12+ dynamic colour.
-• Private by default: Lock the app with biometrics or a PIN, and protect portable .paisa backups with a passphrase.
-• Import & export: Bring data from Money Manager (SQLite, ZIP, Excel, CSV) and export spreadsheets anytime.
-• Local PC editor: Pair a computer over private Wi-Fi for a temporary, fingerprint-verified HTTPS editing session.
+• Easy to add: Type in what you spent or earned with a simple number pad. Save things you buy often so you can add them in one tap.
+• Clear overview: See where your money goes each month, check a calendar of your spending, and set spending limits.
+• Keep everything together: Track cash, bank accounts, credit cards, loans, savings, and regular bills, plus attach photos of receipts.
+• Fresh look: Pick between soft pastel colors, light mode, pure black dark mode, or colors that match your wallpaper on newer phones.
+• Stays private: Lock the app with your fingerprint, face, or a PIN. Save a password-protected backup anytime, or bring in your records from Money Manager and spreadsheets.
+• Use on a bigger screen: Connect your computer over your home Wi-Fi when you want to view or edit entries in a browser.
 
-Every feature is free and open source. Network access is used only for the optional local PC connection, and external links open only when tapped. Optional donations support development and unlock nothing.
+Every feature is free. Your money stays on your phone unless you choose to connect a computer or open an outside link. Donations are completely optional.

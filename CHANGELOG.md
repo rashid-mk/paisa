@@ -1,39 +1,15 @@
 # Change log
 
-## 0.5.2 — Pastel redesign (version code 11)
+## 0.5.2 — Fresh pastel look
 
 Release date: 19 December 2026.
 
-### New Pastel design system and navigation
-
-- Added a **Pastel** theme system (`Pastels.kt`) with paired `Tone` palettes (**Lime**, **Sky**, **Rose**, **Mint**, **Sun**) for light mode and pure-black AMOLED dark mode.
-- Made **Pastel** the default accent colour and widget style, while keeping **Iris**, **Teal**, **Blue**, **Plum** and Android 12+ **Dynamic** colour.
-- Replaced the bottom navigation bar and FAB with a floating pill **TabDock** and circular **+** button using Material Outlined icons.
-- Added `TintCard` with subtle gradient washes, `OrbitBackground` rings on the main balance card, and the `PaisaMark` wallet brand mark.
-- Switched light mode to a crisp `#f4f5f7` canvas with white `26.dp` rounded cards, pill-shaped `Choices` chips, borderless tonal `Pick` menus, and consistent `48.dp` circular header buttons.
-
-### Adaptive launcher icon and widget
-
-- Replaced the old `logo.xml` with an adaptive launcher icon (`wallet_front.xml` on `launcher_lime` `#D4F492`) and an Android 13+ monochrome icon (`wallet_mono.xml`).
-- Updated the daily reminder notification to use `wallet_mono` and regenerated the F-Droid store icon with `tools/export_icon.py`.
-- Added the **Pastel** quick-add home screen widget style: dark charcoal pill (`#202229`) with bold pastel labels for Expense, Income and Transfer.
-
-### Screen updates
-
-- **Activity & Insights**: Redesigned the summary area into a hero balance card with side-by-side Sky/Rose tonal cards and auto-sizing amounts. Updated transaction rows with `Tone`-colored rounded-square icon badges, refreshed chart colours, capsule-shaped trend bars (zero height for zero values), Sky-tinted Calendar and six-month trend panels, and `PaisaMark` empty states.
-- **Accounts**: Added group-coloured rounded-square icon badges (`Cash`, `Bank`, `Credit card`/`Loan`, `Investment`/`Savings`), Sky-tinted account balance card with matching trend bars, and `48.dp` circular toolbar buttons. Dynamic colour is now hidden on Android versions below 12.
-- **Entry editor**: Tinted the amount card by entry type (Rose for Expense, Lime for Income/Refund, Sky for others) and switched the number pad to circular keys with Sky operators and Rose backspace.
-- **More, App lock, PC Manager & Support**: Added `Tone`-coded icon badges to More rows, `PaisaMark` headers on More and Unlock screens, Rose/Lime status cards on App lock, a Sky-tinted intro card in PC Manager, and a Lime-tinted Support Paisa card.
-
-### PC editor
-
-- Updated `style.css` to match the Pastel light palette and pure-black AMOLED dark palette.
-- Replaced the purple hero banner with three tonal pastel summary cards (Sky, Rose, Lime) with dark-mode equivalents and `overflow-wrap: anywhere`.
-
-### Tests
-
-- Added `accentChangesActionsAndCardsInLightAndAmoled()` to verify distinct accent palettes, AMOLED pure-black backgrounds, `>= 4.5:1` contrast for primary and container pairs, and Dynamic fallback behaviour.
-- Added `pastelCardsHaveReadableTextInBothThemes()` to verify `>= 4.5:1` text contrast across all `Tone` palettes in both light and dark modes.
+- **New pastel colors**: Soft green, blue, pink, mint, and yellow cards across the app, paired with a crisp light background or pure black dark mode.
+- **Easier navigation**: A new floating bottom bar and round **+** button make it simpler to switch tabs and add entries.
+- **New app icon and widget**: A fresh wallet icon that adapts to your phone's home screen style, plus a new Pastel quick-add widget.
+- **Clearer screens**: Updated balance cards that resize nicely, color-coded icons for categories and accounts, a cleaner number pad tinted by entry type, and friendlier layouts across More, App lock, PC Manager, and Support.
+- **Updated computer view**: Opening Paisa on your computer over Wi-Fi now matches the new pastel and pure black look, with three clear summary cards.
+- **Color checks**: Double-checked that text stays easy to read on every color theme in both light and dark modes.
 
 ## 0.4.0 — Community release (version code 8)
 
