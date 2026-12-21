@@ -12,6 +12,37 @@ data class Account(val name:String="",val group:String="Cash",val opening:Long=0
     val hidden:Boolean=false,val exclude:Boolean=false,val payer:String="",val closing:Int=1,
     val due:Int=15,val since:String=today())
 data class Category(val name:String="",val icon:String="•",val hidden:Boolean=false)
+fun String.categoryKey()=split(" › ").joinToString(" › "){part->
+    part.key().ifEmpty{part.trim()}
+}
+val defaultCategories = listOf(
+    Category("Food","🍲"),
+    Category("Groceries","🛒"),
+    Category("Fuel","⛽"),
+    Category("Transport","🚆"),
+    Category("Vehicle","🚗"),
+    Category("Health","🩺"),
+    Category("Donations","🤝"),
+    Category("Shopping","🛍"),
+    Category("Bills","💡"),
+    Category("Mobile & Internet","📱"),
+    Category("Home","🏠"),
+    Category("Electronics","💻"),
+    Category("Personal Care","🧴"),
+    Category("Sports & Fitness","🏸"),
+    Category("Entertainment","🎬"),
+    Category("Gifts","🎁"),
+    Category("Education","📚"),
+    Category("Business","💼"),
+    Category("Investments","📈"),
+    Category("Repayments","💳"),
+    Category("Fees & Taxes","🧾"),
+    Category("Subscriptions","🔁"),
+    Category("Salary","💰"),
+    Category("Cashback & Rewards","🪙"),
+    Category("Allowance","💵"),
+    Category("Other","•")
+)
 @androidx.room.Entity
 data class Tx(@androidx.room.PrimaryKey val id:String=uid(),val date:String=today(),val type:String="Expense",
     val account:String="Cash",val category:String="Food",val to:String="",val amount:Long=0,
@@ -20,7 +51,7 @@ data class Tx(@androidx.room.PrimaryKey val id:String=uid(),val date:String=toda
 data class Rule(val item:Tx=Tx(),val interval:String="Monthly",val count:Int=0,val next:Int=0,val split:Boolean=false)
 data class Settings(
     val accounts:List<Account> = listOf(Account("Cash"),Account("Bank","Bank")),
-    val cats:List<Category> = listOf(Category("Food","🍲"),Category("Transport","🚆"),Category("Shopping","🛍"),Category("Bills","💡"),Category("Health","🩺"),Category("Home","🏠"),Category("Salary","💼"),Category("Other","•")),
+    val cats:List<Category> = defaultCategories,
     val budgets:Map<String,Long> = emptyMap(),val rules:List<Rule> = emptyList(),
     val templates:List<Tx> = emptyList(),val memos:Map<String,String> = emptyMap(),
     val rates:Map<String,String> = mapOf("INR" to "1"),val seen:Set<String> = emptySet(),
@@ -290,4 +321,13 @@ fun Timeline.sixMonthTrend(
         }
     }
     month.month.name.take(3) to total
+}
+
+// Preserve incomplete expressions while typing. Reject ambiguous pasted amounts as a whole.
+internal fun normaliseEntryAmount(input:String):String? {
+    val value=input.trim().replace('−','-').replace('٫','.')
+    if(value.length>80 || value.any{!it.isDigit() && it !in ".+-*/×÷,"})return null
+    if(',' !in value)return value
+    if(!value.matches(Regex("-?[0-9]+,[0-9]{0,2}")))return null
+    return value.replace(',','.')
 }

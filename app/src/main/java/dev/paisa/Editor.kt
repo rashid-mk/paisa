@@ -5,14 +5,19 @@ import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
@@ -31,7 +36,7 @@ import androidx.compose.ui.graphics.asImageBitmap
     }){
         Icon(Icons.Rounded.CalendarMonth,null,Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("$label  "+d.format(DateTimeFormatter.ofPattern("d MMM yyyy")))
+        Text((if(label.isBlank())"" else "$label  ")+d.format(DateTimeFormatter.ofPattern("d MMM yyyy")))
     }
 }
 @Composable fun Editor(b:Book,initial:Tx,back:()->Unit,open:(Tx)->Unit){
@@ -55,9 +60,22 @@ import androidx.compose.ui.graphics.asImageBitmap
             withContext(Dispatchers.Main){t=t.copy(receipt=id)}
         }
     }
-    val accounts=b.s.accounts.filter{!it.hidden||it.name==t.account||it.name==t.to}.map{it.name}
+    val accounts=remember(b.s.accounts,t.account,t.to){
+        b.s.accounts.filter{!it.hidden||it.name==t.account||it.name==t.to}.map{it.name}
+    }
+    val categories=remember(b.s.cats){b.s.cats.filterNot{it.hidden}.map{it.name}}
+    val focus=LocalFocusManager.current
+    val amountFocus=remember{FocusRequester()}
+    val noteFocus=remember{FocusRequester()}
+    var extras by remember{mutableStateOf(false)}
+    var templates by remember{mutableStateOf(false)}
+    val transfer=t.type=="Transfer"
+    val ctx=LocalContext.current
+    BackHandler(onBack=back)
+    LaunchedEffect(initial.id){if(!editing && amount.isEmpty())amountFocus.requestFocus()}
+    val invalidAmount=remember(amount){normaliseEntryAmount(amount)==null}
     fun save(next:Boolean){
-        if(busy)return
+        if(busy || invalidAmount)return
         busy=true
         scope.launch{
             try{
@@ -67,7 +85,7 @@ import androidx.compose.ui.graphics.asImageBitmap
                     to=if(t.type=="Transfer")t.to else "",category=if(t.type=="Transfer")"" else t.category)
                 tx.check(b.s)
                 val split=repeat=="Installments"
-                val n=if(count.isEmpty())0 else count.toInt()
+                val n=if(repeat=="Once" || count.isEmpty())0 else count.toInt()
                 require(n in 0..1200)
                 require(!split||n>=2&&tx.amount>=n&&tx.currency=="INR"&&tx.type=="Expense"){"Installments need an INR expense and at least two payments"}
                 withContext(Dispatchers.IO){
@@ -86,128 +104,224 @@ import androidx.compose.ui.graphics.asImageBitmap
             busy=false
         }
     }
-    Page(if(editing)"Edit entry" else "New entry",back,footer={
-        Column(Modifier.padding(vertical=8.dp)){
-            if(message.isNotBlank())Text(message,color=scheme.error)
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                FilledTonalButton({save(true)},Modifier.weight(1f).heightIn(min=56.dp),enabled=!busy){Text("Save & next")}
-                Button({save(false)},Modifier.weight(1.2f).heightIn(min=56.dp),enabled=!busy,colors=ButtonDefaults.buttonColors(containerColor=actionFill,contentColor=actionText)){
-                    Icon(Icons.Rounded.Check,null);Spacer(Modifier.width(6.dp));Text(if(busy)"Saving…" else "Save")
-                }
-            }
-        }
-    }){
-        Choices(types,t.type){v->t=t.copy(type=v,category=if(v=="Income")"Salary" else if(t.category.isEmpty())"Food" else t.category)}
-        if(!editing && b.s.templates.isNotEmpty()){
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                b.s.templates.forEach{p->AssistChip({open(p.copy(id=uid(),date=today(),time=Tx().time))},{Text("★ "+p.note.ifBlank{p.category}+"  "+money(p.amount))},shape=CircleShape)}
-            }
-        }
-        val tone=when(t.type){
-            "Expense" -> Tone.Rose
-            "Income","Refund" -> Tone.Lime
-            else -> Tone.Sky
-        }
-        Box(Modifier.fillMaxWidth().clip(round).background(tone.fill).padding(horizontal=20.dp,vertical=12.dp)){
-            Column{
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Text(t.currency,color=tone.text,style=MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.weight(1f))
-                    Text(t.type,color=tone.text.copy(alpha=.7f),style=MaterialTheme.typography.labelMedium)
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(amount.ifEmpty{"0"},fontSize=38.sp,fontWeight=FontWeight.Bold,color=tone.text,maxLines=1,letterSpacing=(-0.8).sp)
-                Text(runCatching{money(minor(amount,t.rate))}.getOrDefault(" "),color=tone.text,fontWeight=FontWeight.Medium)
-            }
-        }
-        for(row in listOf("789÷","456×","123-",".0⌫+")){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                row.forEach{c->
-                    val op=c in "+-×÷"
-                    Surface({amount=if(c=='⌫')amount.dropLast(1)else (amount+c).take(80)},Modifier.weight(1f).height(48.dp),shape=CircleShape,
-                        color=if(op)Tone.Sky.fill else if(c=='⌫')Tone.Rose.fill else scheme.surface,
-
-                        contentColor=if(op)Tone.Sky.text else if(c=='⌫')Tone.Rose.text else scheme.onSurface){
-                        Box(contentAlignment=Alignment.Center){Text(c.toString(),fontSize=21.sp,fontWeight=FontWeight.Medium)}
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp)){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            IconButton(back){Icon(Icons.Rounded.ArrowBack,"Back")}
+            Text(if(editing)"Edit entry" else "New entry",Modifier.weight(1f),
+                style=MaterialTheme.typography.titleLarge)
+            if(!editing){
+                if(b.s.templates.isNotEmpty())Box{
+                    TextButton({templates=true}){Text("Saved entries")}
+                    DropdownMenu(templates,{templates=false},Modifier.heightIn(max=350.dp)){
+                        b.s.templates.forEach{p->
+                            DropdownMenuItem(text={Text(p.note.ifBlank{p.category.ifBlank{p.type}}+" · "+money(p.amount))},
+                                onClick={templates=false;open(p.copy(id=uid(),date=today(),time=Tx().time))})
+                        }
                     }
                 }
-            }
-        }
-        Panel{
-            Pick(if(t.type=="Transfer")"From" else "Account",accounts,t.account){t=t.copy(account=it)}
-            if(t.type=="Transfer"){
-                Pick("To",accounts-t.account,t.to){t=t.copy(to=it)}
-                Field("Transfer fee · INR",fee,true){fee=it}
-            }else if(t.type!="Adjustment"){
-                Pick("Category",b.s.cats.filterNot{it.hidden}.map{it.name},t.category){t=t.copy(category=it)}
-            }
-        }
-        val recent=remember(b.rows,t.type){b.timeline.sorted.asSequence().take(300).filter{it.type==t.type&&it.account in accounts}.groupBy{it.account to it.category}.entries.sortedByDescending{it.value.size}.take(4).map{it.value.first()}}
-        if(recent.isNotEmpty()&& !editing){
-            Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-                SectionLabel("Frequent combinations")
-                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    recent.forEach{r->AssistChip({t=t.copy(account=r.account,category=r.category,to=r.to)},{Text(r.account+" · "+r.category.ifEmpty{r.to})},shape=CircleShape)}
+                IconToggleButton(bookmark,{bookmark=it}){
+                    Icon(if(bookmark)Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,"Save as a template")
                 }
             }
         }
-        Panel{
-            SectionLabel("Details")
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                DateField("Date",t.date){t=t.copy(date=it)}
-                val ctx=LocalContext.current
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=4.dp),
+            verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Choices(types,t.type){v->
+                message=""
+                t=t.copy(type=v,category=when{
+                    v=="Income" -> "Salary"
+                    t.category.isEmpty() || t.type=="Income" -> categories.firstOrNull{it=="Food"}?:categories.firstOrNull().orEmpty()
+                    else -> t.category
+                })
+            }
+            val tone=when(t.type){
+                "Expense" -> Tone.Rose
+                "Income","Refund" -> Tone.Lime
+                else -> Tone.Sky
+            }
+            AmountInput(amount,t,tone,amountFocus,noteFocus){amount=it;message=""}
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                EntryPick(if(transfer)"From" else "Account",accounts,t.account){
+                    t=t.copy(account=it,to=if(transfer && it==t.to)t.account else t.to)
+                    message=""
+                }
+                if(transfer)EntryPick("To",accounts-t.account,t.to){t=t.copy(to=it);message=""}
+                else if(t.type!="Adjustment")EntryPick("Category",categories,t.category){t=t.copy(category=it);message=""}
+            }
+            if(transfer)Field("Transfer fee · INR",fee,true){fee=it;message=""}
+            if(t.currency!="INR")Field("Rate to INR",t.rate,true){t=t.copy(rate=it);message=""}
+            OutlinedTextField(t.note,{t=t.copy(note=it)},Modifier.fillMaxWidth().focusRequester(noteFocus),
+                placeholder={Text("Add a note")},leadingIcon={Icon(Icons.Rounded.Edit,null)},
+                singleLine=true,shape=RoundedCornerShape(16.dp),
+                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),
+                keyboardActions=KeyboardActions(onDone={focus.clearFocus()}))
+            val suggestions=remember(b.rows,t.note){
+                if(t.note.isBlank()||t.note==initial.note)emptyList()
+                else b.timeline.sorted.asSequence().take(500).map{it.note}
+                    .filter{it.startsWith(t.note,true)&&it!=t.note}.distinct().take(4).toList()
+            }
+            if(suggestions.isNotEmpty())Row(Modifier.horizontalScroll(rememberScrollState())){
+                suggestions.forEach{note->TextButton({t=t.copy(note=note);focus.clearFocus()}){Text(note)}}
+            }
+            FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+                itemVerticalAlignment=Alignment.CenterVertically){
+                DateField("",t.date){t=t.copy(date=it)}
                 TextButton({
                     val tm=LocalTime.parse(t.time)
                     android.app.TimePickerDialog(ctx,{_,h,m->t=t.copy(time=LocalTime.of(h,m).toString())},tm.hour,tm.minute,true).show()
                 }){
-                    Icon(Icons.Rounded.Schedule,null,Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Rounded.Schedule,"Change time",Modifier.size(18.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(t.time)
                 }
-            }
-            Field("Note",t.note){t=t.copy(note=it)}
-            if(t.note.isNotBlank())Choices(b.rows.asSequence().map{it.note}.filter{it.startsWith(t.note,true)&&it!=t.note}.distinct().take(4).toList(),""){t=t.copy(note=it)}
-            Field("Tags",t.tags){t=t.copy(tags=it)}
-            Pick("Currency",b.s.rates.keys.toList(),t.currency){t=t.copy(currency=it,rate=b.s.rates.getValue(it))}
-            if(t.currency!="INR")Field("Rate to INR",t.rate,true){t=t.copy(rate=it)}
-        }
-        if(!editing)Panel{
-            SectionLabel("Repeat")
-            Pick("Schedule",listOf("Once","Daily","Weekly","Monthly","Yearly","Installments"),repeat){repeat=it}
-            if(repeat!="Once")Field(if(repeat=="Installments")"Number of monthly payments" else "How many times? Leave blank for no end date",count,true){count=it}
-            Toggle("Save as a template",bookmark,"Reuse this entry in More → Saved entries."){bookmark=it}
-        }
-        Panel{
-            SectionLabel("Receipt")
-            OutlinedButton({picker.launch("image/*")},shape=RoundedCornerShape(14.dp)){
-                Icon(Icons.Rounded.ReceiptLong,null,Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Attach receipt")
-            }
-            if(t.receipt.isNotBlank()){
-                val photo by produceState<android.graphics.Bitmap?>(null,t.receipt){
-                    value=withContext(Dispatchers.IO){BitmapFactory.decodeFile(a.photo(t.receipt).path,BitmapFactory.Options().apply{inSampleSize=3})}
+                if(b.s.rates.size>1)Box{
+                    var currencies by remember{mutableStateOf(false)}
+                    TextButton({currencies=true}){Text(t.currency);Icon(Icons.Rounded.ExpandMore,"Currency")}
+                    DropdownMenu(currencies,{currencies=false}){
+                        b.s.rates.forEach{(currency,rate)->
+                            DropdownMenuItem(text={Text(currency)},onClick={
+                                currencies=false;t=t.copy(currency=currency,rate=rate)
+                            })
+                        }
+                    }
                 }
-                photo?.let{Image(it.asImageBitmap(),"Receipt",Modifier.fillMaxWidth().heightIn(max=500.dp).clip(RoundedCornerShape(16.dp)))}
-                TextButton({t=t.copy(receipt="")}){Text("Remove receipt",color=scheme.error)}
             }
-        }
-        if(editing){
-            Row(verticalAlignment=Alignment.CenterVertically){
-                TextButton({open(t.copy(id=uid(),date=today(),receipt=""))}){
-                    Icon(Icons.Rounded.ContentCopy,null,Modifier.size(18.dp))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                FilledTonalButton({focus.clearFocus();extras=true},Modifier.weight(1f)){
+                    Icon(Icons.Rounded.Tune,null,Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Copy entry")
+                    Text(when{
+                        repeat!="Once" -> repeat
+                        t.tags.isNotBlank() -> t.tags
+                        editing -> "Tags"
+                        else -> "Tags & repeat"
+                    },maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.weight(1f))
-                TextButton({del=true}){
-                    Icon(Icons.Rounded.Delete,null,Modifier.size(18.dp),tint=scheme.error)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Delete",color=scheme.error)
+                TextButton({focus.clearFocus();if(t.receipt.isBlank())picker.launch("image/*") else extras=true}){
+                    Icon(Icons.Rounded.ReceiptLong,null,Modifier.size(19.dp))
+                    Text(if(t.receipt.isBlank())" Add receipt" else " View receipt")
+                }
+            }
+            if(!editing){
+                val recent=remember(b.rows,t.type,accounts){
+                    b.timeline.sorted.asSequence().take(300).filter{it.type==t.type && it.account in accounts}
+                        .groupBy{it.account to if(transfer)it.to else it.category}.values
+                        .sortedByDescending{it.size}.take(4).map{it.first()}
+                }
+                if(recent.isNotEmpty())Row(Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    recent.forEach{r->AssistChip({t=t.copy(account=r.account,category=r.category,to=r.to)},
+                        {Text(r.account+" · "+r.category.ifEmpty{r.to})},shape=CircleShape)}
+                }
+            }else{
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                    TextButton({open(t.copy(id=uid(),date=today(),receipt=""))}){Text("Copy entry")}
+                    TextButton({del=true}){Text("Delete",color=scheme.error)}
                 }
             }
         }
-        if(del)Confirm("Delete this transaction?",{del=false}){a.save(b,b.copy(rows=b.rows-initial));back()}
+        if(invalidAmount || message.isNotBlank()){
+            val error=if(invalidAmount)"Enter an amount like 1250.50 without currency symbols or thousands separators." else message
+            Text(error,color=scheme.error,style=MaterialTheme.typography.bodySmall)
+        }
+        Row(Modifier.padding(vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            FilledTonalButton({save(true)},Modifier.weight(1f).heightIn(min=50.dp),enabled=!busy && !invalidAmount,
+                contentPadding=PaddingValues(horizontal=8.dp)){Text("Save & next")}
+            Button({save(false)},Modifier.weight(1f).heightIn(min=50.dp),enabled=!busy && !invalidAmount){
+                Icon(Icons.Rounded.Check,null)
+                Spacer(Modifier.width(6.dp))
+                Text(if(busy)"Saving…" else "Save")
+            }
+        }
+    }
+    if(extras)AlertDialog(onDismissRequest={extras=false},title={Text("Entry details")},
+        confirmButton={TextButton({extras=false}){Text("Done")}},
+        text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Field("Tags",t.tags){t=t.copy(tags=it)}
+                if(!editing){
+                    Pick("Repeat",listOf("Once","Daily","Weekly","Monthly","Yearly","Installments"),repeat){
+                        if(it!=repeat)count=""
+                        repeat=it
+                    }
+                    if(repeat!="Once"){
+                        Field(if(repeat=="Installments")"Monthly payments" else "Number of payments",count,true){
+                            if(it.all(Char::isDigit)&&it.length<=4)count=it
+                        }
+                        Hint(if(repeat=="Installments")"At least 2 payments for an INR expense." else "Leave blank to repeat indefinitely.")
+                    }
+                    Toggle("Save as a template",bookmark){bookmark=it}
+                }
+                if(t.receipt.isNotBlank()){
+                    val photo by produceState<android.graphics.Bitmap?>(null,t.receipt){
+                        value=withContext(Dispatchers.IO){BitmapFactory.decodeFile(a.photo(t.receipt).path,BitmapFactory.Options().apply{inSampleSize=3})}
+                    }
+                    photo?.let{Image(it.asImageBitmap(),"Receipt",Modifier.fillMaxWidth().heightIn(max=300.dp).clip(RoundedCornerShape(16.dp)))}
+                    TextButton({t=t.copy(receipt="")}){Text("Remove receipt",color=scheme.error)}
+                }
+            }
+        })
+    if(del)Confirm("Delete this transaction?",{del=false}){a.save(b,b.copy(rows=b.rows-initial));back()}
+}
 
+@Composable private fun RowScope.EntryPick(label:String,options:List<String>,value:String,set:(String)->Unit){
+    var expanded by remember{mutableStateOf(false)}
+    Box(Modifier.weight(1f)){
+        Surface({expanded=true},shape=RoundedCornerShape(16.dp),color=scheme.surface){
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f)){
+                    Hint(label)
+                    Text(value.ifBlank{"Choose"},style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Rounded.ExpandMore,null,Modifier.size(20.dp))
+            }
+        }
+        DropdownMenu(expanded,{expanded=false},Modifier.heightIn(max=320.dp)){
+            options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={set(option);expanded=false})}
+        }
+    }
+}
+
+@Composable private fun AmountInput(amount:String,t:Tx,tone:Tone,request:FocusRequester,next:FocusRequester,set:(String)->Unit){
+    var expression by remember{mutableStateOf(false)}
+    val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val preview=remember(amount,t.rate,t.currency){
+        if(amount.length>80)null
+        else if(t.currency!="INR" || amount.drop(1).any{it in "+-*/×÷"})
+            runCatching{money(minor(amount,t.rate))}.getOrNull()
+        else null
+    }
+    Row(Modifier.fillMaxWidth().clip(round).background(tone.fill)
+        .clickable{request.requestFocus();keyboard?.show()}.padding(start=16.dp,end=6.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        Text(if(t.currency=="INR")"₹" else t.currency,color=tone.text,style=MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f).padding(vertical=6.dp)){
+            BasicTextField(amount,{input->set(normaliseEntryAmount(input)?:input)},
+                Modifier.fillMaxWidth().heightIn(min=48.dp).focusRequester(request)
+                    .semantics{contentDescription="Amount in "+t.currency},
+                singleLine=true,cursorBrush=SolidColor(tone.text),
+                textStyle=MaterialTheme.typography.headlineMedium.copy(color=tone.text,fontWeight=FontWeight.Bold),
+                keyboardOptions=KeyboardOptions(keyboardType=if(expression)KeyboardType.Ascii else KeyboardType.Decimal,
+                    imeAction=ImeAction.Next),
+                keyboardActions=KeyboardActions(onNext={next.requestFocus()}),
+                decorationBox={field->
+                    Box(contentAlignment=Alignment.CenterStart){
+                        if(amount.isEmpty())Text("0.00",color=tone.text.copy(alpha=.55f),style=MaterialTheme.typography.headlineMedium)
+                        field()
+                    }
+                })
+            if(preview!=null)Text("= $preview",color=tone.text,style=MaterialTheme.typography.labelLarge)
+        }
+        if(amount.isNotEmpty() && t.type!="Adjustment")IconButton({
+            set("");request.requestFocus();keyboard?.show()
+        }){Icon(Icons.Rounded.Close,"Clear amount",tint=tone.text)}
+        if(t.type=="Adjustment")IconButton({set(if(amount.startsWith("-"))amount.drop(1) else "-$amount")}){
+            Text("±",color=tone.text,fontSize=22.sp)
+        }
+        IconButton({expression=!expression;request.requestFocus();keyboard?.show()}){
+            Icon(if(expression)Icons.Rounded.Dialpad else Icons.Rounded.Calculate,
+                if(expression)"Use decimal keyboard" else "Type a calculation",tint=tone.text)
+        }
     }
 }

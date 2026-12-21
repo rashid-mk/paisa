@@ -8,14 +8,17 @@ import java.security.MessageDigest
 fun String.key()=lowercase().filter{it.isLetterOrDigit()}
 typealias Fields=Map<String,String>
 fun Fields.col(vararg names:String)=names.firstNotNullOfOrNull{get(it.key())?.trim()?.takeIf(String::isNotEmpty)}?:""
+private fun escapeCsvValue(s:String)=if(s.firstOrNull() in listOf('=','+','-','@','\t','\r')&&s.toBigDecimalOrNull()==null)"'$s" else s
 fun csvCell(s:String):String {
-    val escaped=if(s.firstOrNull() in listOf('=','+','-','@','\t','\r')&&s.toBigDecimalOrNull()==null)"'$s" else s
+    val escaped=escapeCsvValue(s)
     return "\""+escaped.replace("\"","\"\"")+"\""
 }
+private fun Tx.csvValues()=listOf(id,date,time,type,account,category,to,raw(amount),raw(fee),note,tags,currency,rate,original)
+private const val csvHeader="ID,Date,Time,Type,Account,Category,To,Amount,Fee,Note,Tags,Currency,Rate,Original"
 fun Book.csv()=buildString{
-    append("\uFEFFID,Date,Time,Type,Account,Category,To,Amount,Fee,Note,Tags,Currency,Rate,Original\r\n")
+    append("\uFEFF$csvHeader\r\n")
     rows.forEach{t->
-        append(listOf(t.id,t.date,t.time,t.type,t.account,t.category,t.to,raw(t.amount),raw(t.fee),t.note,t.tags,t.currency,t.rate,t.original).joinToString(",",transform=::csvCell))
+        append(t.csvValues().joinToString(",",transform=::csvCell))
         append("\r\n")
     }
 }
@@ -42,7 +45,73 @@ fun csvRows(text:String):Sequence<Fields> = sequence{
     }
     require(!quoted&&"date" in names){"Expected a UTF-8 CSV with a Date column"}
 }
-data class Preview(val base:Book,val result:Book,val issues:List<String>,val duplicates:Int,val info:String,val restore:Boolean=false)
+data class Preview(val base:Book,val result:Book,val issues:List<String>,val duplicates:Int,val info:String,val restore:Boolean=false,
+    val categoryChanges:Map<Pair<String,String>,Int>?=null)
+
+// Explicit opt-in only. Normal imports must still ignore existing transaction IDs.
+fun previewCategories(b:Book,text:String,organize:Boolean=false):Preview {
+    val keys=csvHeader.split(',').map{it.key()}
+    require(text.removePrefix("\uFEFF").substringBefore('\n').trimEnd()==csvHeader){"Choose a Paisa CSV export."}
+    val known=b.s.cats.mapTo(hashSetOf()){it.name}
+    if(organize)known.addAll(defaultCategories.map{it.name})
+    val byId=b.rows.associateBy{it.id}
+    val updates=mutableMapOf<String,Tx>()
+    val seen=hashSetOf<String>()
+    val counts=linkedMapOf<Pair<String,String>,Int>()
+    csvRows(text).forEachIndexed{i,row->
+        val id=row["id"].orEmpty()
+        val tx=byId[id]
+        require(tx!=null && seen.add(id)){"Row ${i+2} has an unknown or repeated ID. Nothing changed."}
+        val category=row["category"]?:error("Missing category on row ${i+2}.")
+        val proposed=tx.copy(category=category)
+        val exported=proposed.csvValues()
+        require(keys.indices.all{j->row[keys[j]]==escapeCsvValue(exported[j]).replace("\r\n","\n")}){
+            "Row ${i+2} differs from your current entry. Only categories can change."
+        }
+        if(category!=tx.category){
+            require(tx.type!="Transfer" && category.isNotBlank() && category in known){
+                "Check the category on row ${i+2}. Use an existing category and leave transfers unchanged."
+            }
+            updates[id]=proposed
+            val pair=tx.category to category
+            counts[pair]=counts.getOrDefault(pair,0)+1
+        }
+    }
+    require(updates.isNotEmpty()){"No category changes found."}
+    val rows=b.rows.map{updates[it.id]?:it}
+    val settings=if(organize) b.s.organizedCategories(rows,counts.keys.map{it.first}.toSet()) else b.s
+    val result=b.copy(s=settings,rows=rows)
+    val added=settings.cats.map{it.name}-b.s.cats.map{it.name}.toSet()
+    val removed=b.s.cats.map{it.name}-settings.cats.map{it.name}.toSet()
+    val details=buildString{
+        if(added.isNotEmpty())append("\nAdd • "+added.joinToString())
+        if(removed.isNotEmpty())append("\nRemove unused • "+removed.joinToString())
+    }
+    result.validateDelta(byId)
+    return Preview(b,result,emptyList(),0,
+        "Change categories on ${updates.size} entries. No entries will be added or deleted. Budgets and schedules stay unchanged.$details",
+        categoryChanges=counts)
+}
+// Only retire superseded labels after the last reference has moved.
+private fun Settings.organizedCategories(rows:List<Tx>,replaced:Set<String>):Settings {
+    val used=rows.mapTo(hashSetOf()){it.category}
+    val referenced=buildSet{
+        addAll(used)
+        templates.forEach{add(it.category)}
+        rules.forEach{add(it.item.category)}
+        budgets.keys.forEach{add(it.substringAfter('|'))}
+        cats.forEach{add(it.name.substringBefore(" › ",""))}
+    }
+    val activeKeys=defaultCategories.filter{it.name in used}.mapTo(hashSetOf()){it.name.categoryKey()}
+    val keep=cats.filterNot{
+        it.name !in referenced && (it.name in replaced || it.name.categoryKey() in activeKeys)
+    }
+        .distinctBy{it.name}
+    val existing=keep.mapTo(hashSetOf()){it.name}
+    val additions=defaultCategories.filter{it.name in used && it.name !in existing}
+    return copy(cats=keep+additions)
+}
+
 fun stage(b:Book,records:Sequence<Fields>,accounts:Fields=emptyMap(),cats:Fields=emptyMap(),sqlite:Boolean=false):Preview{
     val names=b.s.accounts.mapTo(linkedSetOf()){it.name}
     names.addAll(accounts.values.filter{it.isNotBlank()})

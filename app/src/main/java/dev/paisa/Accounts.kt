@@ -210,7 +210,7 @@ private fun groupIcon(group:String):ImageVector=when(group){
                     Pick("Group",listOf("None")+s.cats.filter{" › " !in it.name}.map{it.name},choice.ifBlank{"None"}){choice=if(it=="None")"" else it}
                     Button(modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(16.dp),onClick={
                         val label=(if(choice=="")"" else "$choice › ")+name.trim()
-                        if(name.isNotBlank()&&"|" !in label&&s.cats.none{it.name==label}){
+                        if(name.isNotBlank()&&"|" !in label&&s.cats.none{it.name.categoryKey()==label.categoryKey()}){
                             set(s.copy(cats=s.cats+Category(label,value.ifEmpty{"•"})));name="";value=""
                         }else a.error.value="Use a new category name without the | character."
                     }){Text("Add category")}

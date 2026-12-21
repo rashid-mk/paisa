@@ -253,8 +253,14 @@ fun compactMoney(paise:Long):String {
             }
         }
         if(confirm)Confirm("Delete ${selection.size} entries?",{confirm=false}){a.save(b,b.copy(rows=b.rows.filterNot{it.id in selection}));selection=emptySet()}
-        var dx by remember{mutableFloatStateOf(0f)}
-        LazyColumn(Modifier.fillMaxSize().pointerInput(m,mode,start){detectHorizontalDragGestures(onDragStart={dx=0f},onDragEnd={if(abs(dx)>100)shift(if(dx>0)-1 else 1)}){_,delta->dx+=delta}},contentPadding=PaddingValues(top=4.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+        val periodSwipe=if(stats)Modifier.pointerInput(m,mode,start){
+            var dx=0f
+            detectHorizontalDragGestures(
+                onDragStart={dx=0f},
+                onDragEnd={if(abs(dx)>100)shift(if(dx>0)-1 else 1)}
+            ){_,delta->dx+=delta}
+        }else Modifier
+        LazyColumn(Modifier.fillMaxSize().then(periodSwipe),contentPadding=PaddingValues(top=4.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
             item(key="head"){
                 Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
                     if(filter)Panel{

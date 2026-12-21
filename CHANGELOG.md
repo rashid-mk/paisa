@@ -1,5 +1,16 @@
 # Change log
 
+## 0.5.8 — Easier entry and category cleanup
+
+21 December 2026
+
+- Enter amounts with your phone’s keyboard. The shorter form keeps Save and Save & next within reach.
+- Swiping on Activity no longer changes the month. Use the arrows to switch months.
+- New installations include 26 categories. Paisa also catches duplicate names that differ only by case or emoji.
+- Preview category changes from a Paisa CSV before applying them to existing entries.
+
+For existing records, make a backup first. Open **More → Backups & transfers → Organize categories** to review an edited Paisa CSV. Updating the app alone leaves your categories unchanged.
+
 ## 0.5.4 — A clearer look at spending
 
 19 December 2026

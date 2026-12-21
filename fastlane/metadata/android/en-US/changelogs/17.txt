@@ -1,0 +1,4 @@
+Enter amounts with your phone’s keyboard and save with less scrolling.
+Swiping on Activity no longer changes the month.
+New installations include 26 categories.
+Preview category updates from a Paisa CSV and catch duplicate names.

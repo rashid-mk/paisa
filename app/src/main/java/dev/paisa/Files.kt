@@ -31,6 +31,8 @@ import kotlinx.coroutines.*
                 try{
                     preview=a.contentResolver.openInputStream(uri)!!.use{
                         if(action=="Restore")Preview(b,a.restore(it,password),emptyList(),0,"This replaces the entire ledger and settings.",true)
+                        else if(action=="Categories" || action=="Organize")
+                            previewCategories(b,String(it.limited(32*1024*1024),Charsets.UTF_8),organize=action=="Organize")
                         else a.migrate(b,it)
                     }
                 }finally{message=""}
@@ -87,22 +89,32 @@ import kotlinx.coroutines.*
         Panel{
             Heading("Review changes")
             Hint(p.info)
-            Surface(shape=RoundedCornerShape(16.dp),color=scheme.primaryContainer){
-                Text("${p.result.rows.size} total entries · ${p.duplicates} duplicates · ${p.issues.size} skipped",
-                    Modifier.padding(horizontal=14.dp,vertical=10.dp),color=scheme.onPrimaryContainer,fontWeight=FontWeight.SemiBold)
+            if(p.categoryChanges!=null){
+                Text("Current → New",fontWeight=FontWeight.Bold)
+                LazyColumn(Modifier.heightIn(max=300.dp)){
+                    items(p.categoryChanges.entries.toList()){(pair,count)->
+                        Text("${pair.first} → ${pair.second}  ·  $count",Modifier.padding(vertical=5.dp))
+                    }
+                }
+                Hint("Keep a full Paisa backup to undo changes. Review category budgets afterwards.")
+            }else{
+                Surface(shape=RoundedCornerShape(16.dp),color=scheme.primaryContainer){
+                    Text("${p.result.rows.size} total entries · ${p.duplicates} duplicates · ${p.issues.size} skipped",
+                        Modifier.padding(horizontal=14.dp,vertical=10.dp),color=scheme.onPrimaryContainer,fontWeight=FontWeight.SemiBold)
+                }
+                val balances=remember(p){p.result.balances()}
+                balances.forEach{(name,v)->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                    Text(name,fontWeight=FontWeight.Medium);Text(money(v),fontWeight=FontWeight.SemiBold)
+                }}
+                HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
+                Text("Monthly income / spending",fontWeight=FontWeight.Bold)
+                val months=remember(p){p.result.rows.groupBy{it.date.take(7)}.toSortedMap().mapValues{(_,v)->money(v.sumOf{it.income()})+" / "+money(v.sumOf{it.spent()})}}
+                months.forEach{(m,totals)->Hint("$m   $totals")}
+                if(p.issues.isNotEmpty())LazyColumn(Modifier.height(180.dp)){items(p.issues){Hint(it)}}
             }
-            val balances=remember(p){p.result.balances()}
-            balances.forEach{(name,v)->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                Text(name,fontWeight=FontWeight.Medium);Text(money(v),fontWeight=FontWeight.SemiBold)
-            }}
-            HorizontalDivider(color=scheme.outlineVariant.copy(alpha=.5f))
-            Text("Monthly income / spending",fontWeight=FontWeight.Bold)
-            val months=remember(p){p.result.rows.groupBy{it.date.take(7)}.toSortedMap().mapValues{(_,v)->money(v.sumOf{it.income()})+" / "+money(v.sumOf{it.spent()})}}
-            months.forEach{(m,totals)->Hint("$m   $totals")}
-            if(p.issues.isNotEmpty())LazyColumn(Modifier.height(180.dp)){items(p.issues){Hint(it)}}
-            Button({confirm=true},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp)){Text(if(p.restore)"Replace ledger" else "Import supported entries")}
+            Button({confirm=true},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp)){Text(if(p.categoryChanges!=null)"Apply categories" else if(p.restore)"Replace ledger" else "Import supported entries")}
             TextButton({preview=null},Modifier.fillMaxWidth()){Text("Discard preview")}
-            if(confirm)Confirm("Have you verified balances and reviewed skipped rows? ${p.info}",{confirm=false}){
+            if(confirm)Confirm(if(p.categoryChanges!=null)p.info.substringBefore('\n') else "Have you verified balances and reviewed skipped rows? ${p.info}",{confirm=false}){
                 a.launch{
                     a.update{require(it==p.base){"Ledger changed. Run preview again."};p.result}
                     preview=null;message="Saved";pass=""
@@ -116,11 +128,17 @@ import kotlinx.coroutines.*
         SettingLink(Icons.Rounded.Schedule,"Daily backup",if(scheduled)"Last saved · "+a.prefs.getString("last","Pending") else "Choose a file on this phone or in Google Drive.",1,3,{tool="Daily backup"})
         SettingLink(Icons.Rounded.Restore,"Restore Paisa","Preview a saved .paisa file before replacing anything.",2,3,{tool="Restore Paisa"})
         SectionLabel("Move your records")
-        SettingLink(Icons.Rounded.FileOpen,"Import transactions","Bring in Money Manager, Excel or CSV records.",0,3,{
+        SettingLink(Icons.Rounded.FileOpen,"Import transactions","Bring in Money Manager, Excel or CSV records.",0,5,{
             mode="Import";read.launch(arrayOf("*/*"))
         })
-        SettingLink(Icons.Rounded.PhotoLibrary,"Match receipts","Attach photos whose names match imported entries.",1,3,{photos.launch(arrayOf("image/*"))})
-        SettingLink(Icons.Rounded.TableChart,"Export a spreadsheet","Save an Excel or CSV file without a password.",2,3,{tool="Export a spreadsheet"})
+        SettingLink(Icons.Rounded.Category,"Update categories","Preview category changes from an edited Paisa CSV. Back up first.",1,5,{
+            mode="Categories";read.launch(arrayOf("*/*"))
+        })
+        SettingLink(Icons.Rounded.Category,"Organize categories","Apply a Paisa CSV, add missing defaults and remove replaced labels no longer in use. Back up first.",2,5,{
+            mode="Organize";read.launch(arrayOf("*/*"))
+        })
+        SettingLink(Icons.Rounded.PhotoLibrary,"Match receipts","Attach photos whose names match imported entries.",3,5,{photos.launch(arrayOf("image/*"))})
+        SettingLink(Icons.Rounded.TableChart,"Export a spreadsheet","Save an Excel or CSV file without a password.",4,5,{tool="Export a spreadsheet"})
         if(message!="") Text(message,color=scheme.primary)
     }else{
         TextButton({tool="";pass="";message=""}){Text("All backup options")}
