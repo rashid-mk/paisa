@@ -1,0 +1,1 @@
+Removed the eye button from Accounts. If you have hidden accounts, you can show them below the account list.

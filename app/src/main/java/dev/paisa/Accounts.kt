@@ -41,12 +41,7 @@ private fun groupIcon(group:String):ImageVector=when(group){
         LazyColumn(contentPadding=PaddingValues(top=6.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             item(key="head"){
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(bottom=4.dp)){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                        Text("Accounts",style=MaterialTheme.typography.headlineMedium)
-                        Surface(onClick={show=!show},shape=CircleShape,color=scheme.surface){
-                            Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){Icon(if(show)Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,"Show hidden",tint=scheme.onSurface)}
-                        }
-                    }
+                    Text("Accounts",style=MaterialTheme.typography.headlineMedium)
                     Summary(listOf("Assets","Liabilities","Net worth"),listOf(included.filter{it>0}.sum(),-included.filter{it<0}.sum(),included.sum()),b.s.decimals)
                 }
             }
@@ -72,6 +67,13 @@ private fun groupIcon(group:String):ImageVector=when(group){
                             }
                             Text(money(balances.getValue(ac.name)),fontWeight=FontWeight.Bold)
                         }
+                    }
+                }
+            }
+            if(b.s.accounts.any{it.hidden}){
+                item(key="hidden-accounts"){
+                    TextButton(onClick={show=!show}){
+                        Text(if(show)"Show visible accounts only" else "Show hidden accounts")
                     }
                 }
             }

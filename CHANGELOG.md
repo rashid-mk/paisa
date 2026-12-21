@@ -1,5 +1,11 @@
 # Change log
 
+## 0.5.9 — Simpler Accounts screen
+
+21 December 2026
+
+- Removed the eye button from Accounts. If you have hidden accounts, you can show them below the account list.
+
 ## 0.5.8 — Easier entry and category cleanup
 
 21 December 2026
