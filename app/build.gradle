@@ -10,8 +10,8 @@ android {
         applicationId 'dev.paisa'
         minSdk 29
         targetSdk 35
-        versionCode 18
-        versionName '0.5.9'
+        versionCode 19
+        versionName '0.5.10'
     }
     buildTypes.debug.applicationIdSuffix = '.qa'
     sourceSets.main.assets.srcDir('build/generated/pcAssets')

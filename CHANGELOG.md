@@ -1,5 +1,13 @@
 # Change log
 
+## 0.5.10 — New entry popup
+
+21 December 2026
+
+- Tap + to add a transaction in a popup without losing your place.
+- Save and Save & next stay in reach while you scroll through the form.
+- On Accounts, + still adds an account.
+
 ## 0.5.9 — Simpler Accounts screen
 
 21 December 2026
