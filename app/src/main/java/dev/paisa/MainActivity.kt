@@ -79,10 +79,11 @@ class MainActivity:ComponentActivity(){
         page=="PC Manager"->Desktop(back)
         page!=""&&page!="PC Manager"->Tools(b,page,back){draft=it}
         else->{
+            var newEntry by remember{mutableStateOf<Tx?>(null)}
             BackHandler(tab!=0){tab=0}
             Scaffold(containerColor=scheme.background,bottomBar={
                 TabDock(tab,{tab=it}){
-                    if(tab==2){ account=""; page="Account" } else draft=fresh()
+                    if(tab==2){ account=""; page="Account" } else newEntry=fresh()
                 }
             }){pad->
                 Box(Modifier.padding(pad).padding(horizontal=16.dp)){
@@ -92,6 +93,9 @@ class MainActivity:ComponentActivity(){
                         else->More(b){page=it}
                     }
                 }
+            }
+            newEntry?.let{entry->
+                NewEntryDialog(b,entry,close={newEntry=null},next={newEntry=it})
             }
         }
     }

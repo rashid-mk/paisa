@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalContext
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -39,7 +41,23 @@ import androidx.compose.ui.graphics.asImageBitmap
         Text((if(label.isBlank())"" else "$label  ")+d.format(DateTimeFormatter.ofPattern("d MMM yyyy")))
     }
 }
-@Composable fun Editor(b:Book,initial:Tx,back:()->Unit,open:(Tx)->Unit){
+@Composable fun NewEntryDialog(b:Book,entry:Tx,close:()->Unit,next:(Tx)->Unit){
+    Dialog(
+        onDismissRequest=close,
+        properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,
+            dismissOnClickOutside=false)
+    ){
+        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=12.dp,vertical=8.dp),
+            contentAlignment=Alignment.Center){
+            Surface(Modifier.widthIn(max=480.dp).heightIn(max=640.dp).fillMaxWidth(),
+                shape=RoundedCornerShape(28.dp),color=scheme.surface){
+                key(entry.id){Editor(b,entry,close,next,popup=true)}
+            }
+        }
+    }
+}
+
+@Composable fun Editor(b:Book,initial:Tx,back:()->Unit,open:(Tx)->Unit,popup:Boolean=false){
     val a=app
     val editing=remember(initial.id){initial.amount!=0L && b.rows.any{it.id==initial.id}}
     var t by remember{mutableStateOf(initial)}
@@ -71,7 +89,7 @@ import androidx.compose.ui.graphics.asImageBitmap
     var templates by remember{mutableStateOf(false)}
     val transfer=t.type=="Transfer"
     val ctx=LocalContext.current
-    BackHandler(onBack=back)
+    if(!popup)BackHandler(onBack=back)
     LaunchedEffect(initial.id){if(!editing && amount.isEmpty())amountFocus.requestFocus()}
     val invalidAmount=remember(amount){normaliseEntryAmount(amount)==null}
     fun save(next:Boolean){
@@ -104,14 +122,20 @@ import androidx.compose.ui.graphics.asImageBitmap
             busy=false
         }
     }
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp)){
+    val frame=if(popup)Modifier.fillMaxWidth().padding(vertical=6.dp)
+        else Modifier.fillMaxSize().systemBarsPadding().imePadding()
+    Column(frame.padding(horizontal=16.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            IconButton(back){Icon(Icons.Rounded.ArrowBack,"Back")}
+            IconButton(back,enabled=!busy){
+                if(popup)Icon(Icons.Rounded.Close,"Close new entry")
+                else Icon(Icons.Rounded.ArrowBack,"Back")
+            }
             Text(if(editing)"Edit entry" else "New entry",Modifier.weight(1f),
                 style=MaterialTheme.typography.titleLarge)
             if(!editing){
                 if(b.s.templates.isNotEmpty())Box{
-                    TextButton({templates=true}){Text("Saved entries")}
+                    if(popup)IconButton({templates=true}){Icon(Icons.Rounded.Bookmarks,"Saved entries")}
+                    else TextButton({templates=true}){Text("Saved entries")}
                     DropdownMenu(templates,{templates=false},Modifier.heightIn(max=350.dp)){
                         b.s.templates.forEach{p->
                             DropdownMenuItem(text={Text(p.note.ifBlank{p.category.ifBlank{p.type}}+" · "+money(p.amount))},
@@ -124,7 +148,7 @@ import androidx.compose.ui.graphics.asImageBitmap
                 }
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=4.dp),
+        Column(Modifier.weight(1f,fill=!popup).verticalScroll(rememberScrollState()).padding(vertical=4.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
             Choices(types,t.type){v->
                 message=""
